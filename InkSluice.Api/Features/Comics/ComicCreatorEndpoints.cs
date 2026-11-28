@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Linq;
-using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -16,23 +15,84 @@ namespace InkSluice.Api.Features.Comics;
 
 public sealed class ComicCreatorEndpoints : IEndpoint
 {
-    // Inherits AuthorizationPolicy => "CreatorPolicy" automatically
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/creator/comics")
             .WithTags("Creator Comics");
 
-        group.MapGet("/whoami", (ClaimsPrincipal user) =>
-            TypedResults.Ok(new
-            {
-                UserId = user.FindFirstValue(ClaimTypes.NameIdentifier),
-                Name = user.Identity?.Name,
-                IsCreator = user.IsInRole("Creator")
-            }));
-
+        group.MapPost("/", CreateComic);
         group.MapPost("/chapters", PublishChapter);
     }
 
+    private static async Task<Results<Created<ComicCardDto>, Conflict<string>, BadRequest<string>>> CreateComic(
+        CreateComicRequest request,
+        InkSluiceDbContext db,
+        CancellationToken ct)
+    {
+        var normalizedSlug = request.Slug.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(normalizedSlug))
+        {
+            return TypedResults.BadRequest("Slug is required.");
+        }
+
+        var slugExists = await db.Comics
+            .AsNoTracking()
+            .AnyAsync(c => c.Slug == normalizedSlug, ct);
+
+        if (slugExists)
+        {
+            return TypedResults.Conflict($"A comic with slug '{normalizedSlug}' already exists.");
+        }
+
+        if (request.IsFeatured)
+        {
+            await db.Comics
+                .Where(c => c.IsFeatured)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.IsFeatured, false), ct);
+        }
+
+        var now = DateTime.UtcNow;
+        var comic = new Comic
+        {
+            Id = Guid.NewGuid(),
+            Title = request.Title.Trim(),
+            Subtitle = request.Subtitle.Trim(),
+            Slug = normalizedSlug,
+            Synopsis = request.Synopsis.Trim(),
+            SeriesName = string.IsNullOrWhiteSpace(request.SeriesName) ? null : request.SeriesName.Trim(),
+            BookNumber = string.IsNullOrWhiteSpace(request.SeriesName) ? null : request.BookNumber,
+            IsFeatured = request.IsFeatured,
+            IsPublished = true,
+            Genres = request.Genres.Distinct().ToList(),
+            BannerRelativePath = request.BannerRelativePath,
+            CoverRelativePath = request.CoverRelativePath,
+            ThumbnailRelativePath = request.ThumbnailRelativePath,
+            CreatedAt = now,
+            PublishedAt = now
+        };
+
+        db.Comics.Add(comic);
+        await db.SaveChangesAsync(ct);
+
+        var card = new ComicCardDto(
+            comic.Id,
+            comic.Title,
+            comic.Subtitle,
+            comic.Slug,
+            comic.Synopsis,
+            comic.SeriesName,
+            comic.BookNumber,
+            comic.IsFeatured,
+            comic.Genres,
+            comic.BannerRelativePath,
+            comic.CoverRelativePath,
+            comic.ThumbnailRelativePath,
+            0,
+            0,
+            comic.PublishedAt);
+
+        return TypedResults.Created($"/api/comics/{comic.Slug}", card);
+    }
 
     private static async Task<Results<Created<ChapterSummaryDto>, NotFound, Conflict<string>, BadRequest<string>>> PublishChapter(
         PublishChapterRequest request,

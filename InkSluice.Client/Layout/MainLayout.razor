@@ -14,9 +14,20 @@
                        Color="Color.Inherit"
                        OnClick="@(() => _isDarkMode = !_isDarkMode)"
                        Title="Toggle Theme" />
-        <MudButton Href="/admin/upload" Variant="Variant.Outlined" Color="Color.Inherit" Size="Size.Small" Class="mx-2">
-            Creator Studio
-        </MudButton>
+        <MudMenu Label="Creator Studio"
+                 Variant="Variant.Outlined"
+                 Color="Color.Inherit"
+                 Size="Size.Small"
+                 EndIcon="@Icons.Material.Filled.KeyboardArrowDown"
+                 Class="mx-2">
+            <MudMenuItem Href="/admin/comics/new" Icon="@Icons.Material.Filled.AddCircle">
+                New Comic Series
+            </MudMenuItem>
+            <MudMenuItem Href="/admin/upload" Icon="@Icons.Material.Filled.CloudUpload">
+                Upload Chapter
+            </MudMenuItem>
+        </MudMenu>
+       
         <MudButton Href="/login" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">
             Sign In
         </MudButton>

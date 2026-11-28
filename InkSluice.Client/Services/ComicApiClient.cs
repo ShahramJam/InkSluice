@@ -106,4 +106,25 @@ public class ComicApiClient(HttpClient http, IConfiguration config)
                ?? throw new InvalidOperationException("Empty chapter response from server.");
     }
 
+    public async Task<ComicArtworkSasResponse> RequestComicArtworkSasAsync(ComicArtworkSasRequest request)
+    {
+        var response = await http.PostAsJsonAsync("api/uploads/comic-artwork-sas", request);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<ComicArtworkSasResponse>()
+               ?? throw new InvalidOperationException("Empty artwork SAS response.");
+    }
+
+    public async Task<ComicCardDto> CreateComicAsync(CreateComicRequest request)
+    {
+        var response = await http.PostAsJsonAsync("api/creator/comics", request);
+        if (!response.IsSuccessStatusCode)
+        {
+            var detail = await response.Content.ReadAsStringAsync();
+            throw new InvalidOperationException($"Create comic failed ({response.StatusCode}): {detail}");
+        }
+
+        return await response.Content.ReadFromJsonAsync<ComicCardDto>()
+               ?? throw new InvalidOperationException("Empty comic response.");
+    }
+
 }

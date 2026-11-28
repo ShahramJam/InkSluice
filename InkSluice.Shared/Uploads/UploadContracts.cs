@@ -22,3 +22,18 @@ public record SasFileTarget(
     string UploadSasUrl);
 
 public record SasUploadResponse(List<SasFileTarget> Targets);
+
+
+public class ComicArtworkSasRequest
+{
+    [Required]
+    public string ComicSlug { get; set; } = string.Empty;
+}
+
+public record ComicArtworkSasResponse(
+    string BannerRelativePath,
+    string BannerUploadSasUrl,
+    string CoverRelativePath,
+    string CoverUploadSasUrl,
+    string ThumbnailRelativePath,
+    string ThumbnailUploadSasUrl);

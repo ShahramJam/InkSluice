@@ -68,3 +68,40 @@ public class PublishChapterRequest
     [MinLength(1, ErrorMessage = "At least one comic page is required.")]
     public List<PageDto> Pages { get; set; } = [];
 }
+
+
+public class CreateComicRequest
+{
+    [Required(ErrorMessage = "Title is required."), MaxLength(120)]
+    public string Title { get; set; } = string.Empty;
+
+    [MaxLength(200)]
+    public string Subtitle { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Slug is required."), MaxLength(140)]
+    [RegularExpression("^[a-z0-9-]+$", ErrorMessage = "Slug can only contain lowercase letters, numbers, and hyphens.")]
+    public string Slug { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Synopsis is required."), MaxLength(1500)]
+    public string Synopsis { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string? SeriesName { get; set; }
+
+    [Range(1, 1000)]
+    public int? BookNumber { get; set; }
+
+    public bool IsFeatured { get; set; }
+
+    [MinLength(1, ErrorMessage = "Select at least one genre.")]
+    public List<string> Genres { get; set; } = [];
+
+    [Required]
+    public string BannerRelativePath { get; set; } = string.Empty;
+
+    [Required]
+    public string CoverRelativePath { get; set; } = string.Empty;
+
+    [Required]
+    public string ThumbnailRelativePath { get; set; } = string.Empty;
+}

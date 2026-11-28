@@ -13,6 +13,8 @@ using System.Linq;
 
 namespace InkSluice.Api.Features.Uploads;
 
+
+
 public sealed class UploadCreatorEndpoints : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
@@ -21,6 +23,59 @@ public sealed class UploadCreatorEndpoints : IEndpoint
             .WithTags("Creator Uploads");
 
         group.MapPost("/sas", GenerateChapterSasUrls);
+        group.MapPost("/comic-artwork-sas", GenerateComicArtworkSasUrls);
+    }
+
+    private static Results<Ok<ComicArtworkSasResponse>, BadRequest<string>, ProblemHttpResult> GenerateComicArtworkSasUrls(
+        ComicArtworkSasRequest request,
+        IConfiguration config)
+    {
+        var safeSlug = SanitizeSlug(request.ComicSlug);
+        if (string.IsNullOrWhiteSpace(safeSlug))
+        {
+            return TypedResults.BadRequest("A valid comic slug is required.");
+        }
+
+        var connectionString = config["AzureStorage:ConnectionString"];
+        var containerName = config["AzureStorage:ContainerName"] ?? "media";
+
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return TypedResults.Problem("AzureStorage:ConnectionString is not configured.");
+        }
+
+        var blobServiceClient = new BlobServiceClient(connectionString);
+        var containerClient = blobServiceClient.GetBlobContainerClient(containerName);
+        var expiresOn = DateTimeOffset.UtcNow.AddMinutes(5);
+
+        var (bannerRel, bannerSas) = CreateSingleSas(containerClient, containerName, $"banners/{safeSlug}/banner.webp", expiresOn);
+        var (coverRel, coverSas) = CreateSingleSas(containerClient, containerName, $"covers/{safeSlug}/cover.webp", expiresOn);
+        var (thumbRel, thumbSas) = CreateSingleSas(containerClient, containerName, $"thumbnails/{safeSlug}/thumb.webp", expiresOn);
+
+        return TypedResults.Ok(new ComicArtworkSasResponse(
+            bannerRel, bannerSas,
+            coverRel, coverSas,
+            thumbRel, thumbSas));
+    }
+
+    private static (string RelativePath, string SasUrl) CreateSingleSas(
+        BlobContainerClient containerClient,
+        string containerName,
+        string blobName,
+        DateTimeOffset expiresOn)
+    {
+        var blobClient = containerClient.GetBlobClient(blobName);
+        var sasBuilder = new BlobSasBuilder
+        {
+            BlobContainerName = containerName,
+            BlobName = blobName,
+            Resource = "b",
+            ExpiresOn = expiresOn
+        };
+        sasBuilder.SetPermissions(BlobSasPermissions.Create | BlobSasPermissions.Write);
+
+        var sasUri = blobClient.GenerateSasUri(sasBuilder);
+        return ($"/{containerName}/{blobName}", sasUri.ToString());
     }
 
     private static Results<Ok<SasUploadResponse>, BadRequest<string>, ProblemHttpResult> GenerateChapterSasUrls(
@@ -51,30 +106,13 @@ public sealed class UploadCreatorEndpoints : IEndpoint
         {
             var pageNumber = i + 1;
             var blobName = $"comics/{safeSlug}/ch-{request.ChapterNumber:D2}/{pageNumber:D2}.webp";
-            var blobClient = containerClient.GetBlobClient(blobName);
-
-            if (!blobClient.CanGenerateSasUri)
-            {
-                return TypedResults.Problem("Storage client cannot generate SAS URIs. Ensure a shared-key connection string is configured.");
-            }
-
-            var sasBuilder = new BlobSasBuilder
-            {
-                BlobContainerName = containerName,
-                BlobName = blobName,
-                Resource = "b",
-                ExpiresOn = expiresOn
-            };
-            sasBuilder.SetPermissions(BlobSasPermissions.Create | BlobSasPermissions.Write);
-
-            var sasUri = blobClient.GenerateSasUri(sasBuilder);
-            var relativePath = $"/{containerName}/{blobName}";
+            var (relativePath, sasUrl) = CreateSingleSas(containerClient, containerName, blobName, expiresOn);
 
             targets.Add(new SasFileTarget(
                 request.FileNames[i],
                 pageNumber,
                 relativePath,
-                sasUri.ToString()));
+                sasUrl));
         }
 
         return TypedResults.Ok(new SasUploadResponse(targets));
@@ -88,3 +126,4 @@ public sealed class UploadCreatorEndpoints : IEndpoint
         return new string(chars).Trim('-');
     }
 }
+

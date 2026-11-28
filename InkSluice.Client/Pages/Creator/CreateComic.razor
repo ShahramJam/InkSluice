@@ -1,0 +1,260 @@
+﻿@page "/admin/comics/new"
+@namespace InkSluice.Client.Pages.Creator
+@using InkSluice.Shared.Uploads
+@inject ComicApiClient Api
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<div class="d-flex align-center justify-space-between mb-4">
+    <div>
+        <MudText Typo="Typo.h4" Class="fw-bold">Creator Studio · New Comic Series</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Create a new book or series and upload its banner, full cover, and library thumbnail.
+        </MudText>
+    </div>
+    <MudButton Href="/admin/upload" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.UploadFile">
+        Upload Chapter Instead
+    </MudButton>
+</div>
+
+<MudPaper Elevation="2" Class="pa-6 rounded-lg">
+    <MudGrid Spacing="4">
+        <MudItem xs="12" md="6">
+            <MudTextField Value="_request.Title"
+                          ValueChanged="@((string val) => OnTitleChanged(val))"
+                          Immediate="true"
+                          Label="Comic Title"
+                          Placeholder="e.g. Ashes of Veridia"
+                          Variant="Variant.Outlined"
+                          MaxLength="120"
+                          Disabled="@_isSubmitting" />
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudTextField @bind-Value="_request.Slug"
+                          Label="URL Slug (lowercase & hyphens)"
+                          Placeholder="e.g. ashes-of-veridia"
+                          Variant="Variant.Outlined"
+                          MaxLength="140"
+                          Disabled="@_isSubmitting" />
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudTextField @bind-Value="_request.Subtitle"
+                          Label="Tagline / Subtitle"
+                          Placeholder="e.g. Book One of the Shattered Crown"
+                          Variant="Variant.Outlined"
+                          MaxLength="200"
+                          Disabled="@_isSubmitting" />
+        </MudItem>
+
+        <MudItem xs="12" sm="8" md="6">
+            <MudTextField @bind-Value="_request.SeriesName"
+                          Label="Series Name (Optional — for multi-book series)"
+                          Placeholder="e.g. Veridia Chronicles"
+                          Variant="Variant.Outlined"
+                          MaxLength="100"
+                          Disabled="@_isSubmitting" />
+        </MudItem>
+
+        <MudItem xs="12" sm="4" md="3">
+            <MudNumericField T="int?"
+                             @bind-Value="_request.BookNumber"
+                             Label="Book #"
+                             Min="1"
+                             Max="1000"
+                             Variant="Variant.Outlined"
+                             Disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_request.SeriesName))" />
+        </MudItem>
+
+        <MudItem xs="12" md="3" Class="d-flex align-center">
+            <MudSwitch @bind-Value="_request.IsFeatured"
+                       Color="Color.Primary"
+                       Label="Feature on Home Banner"
+                       Disabled="@_isSubmitting" />
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudTextField @bind-Value="_request.Synopsis"
+                          Label="Synopsis"
+                          Lines="4"
+                          Variant="Variant.Outlined"
+                          MaxLength="1500"
+                          Counter="1500"
+                          Disabled="@_isSubmitting" />
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Genres (Select at least one)</MudText>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var genre in _availableGenres)
+                {
+                    var selected = _request.Genres.Contains(genre);
+                    <MudChip T="string"
+                             Color="@(selected ? Color.Primary : Color.Default)"
+                             Variant="@(selected ? Variant.Filled : Variant.Outlined)"
+                             OnClick="@(() => ToggleGenre(genre))">
+                        @genre
+                    </MudChip>
+                }
+            </div>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudDivider Class="my-2" />
+            <MudText Typo="Typo.subtitle1" Class="fw-bold mb-3">Artwork Assets (Auto-converted to WebP)</MudText>
+        </MudItem>
+
+        <!-- Banner Upload -->
+        <MudItem xs="12" md="4">
+            <MudPaper Outlined="true" Class="pa-4 rounded-lg h-100 d-flex flex-column justify-space-between">
+                <div>
+                    <MudText Typo="Typo.subtitle2" Class="fw-bold">1. Hero Banner (Wide 16:9)</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Display="Display.Block" Class="mb-3">
+                        Used when featured at the top of the home page.
+                    </MudText>
+                </div>
+                <div>
+                    <input @ref="_bannerInputRef" type="file" accept="image/png,image/jpeg,image/webp"
+                           @onchange="@(() => _hasBanner = true)" />
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <!-- Cover Upload -->
+        <MudItem xs="12" md="4">
+            <MudPaper Outlined="true" Class="pa-4 rounded-lg h-100 d-flex flex-column justify-space-between">
+                <div>
+                    <MudText Typo="Typo.subtitle2" Class="fw-bold">2. Full Book Cover (3:4)</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Display="Display.Block" Class="mb-3">
+                        Displayed on the comic details page.
+                    </MudText>
+                </div>
+                <div>
+                    <input @ref="_coverInputRef" type="file" accept="image/png,image/jpeg,image/webp"
+                           @onchange="@(() => _hasCover = true)" />
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        <!-- Thumbnail Upload -->
+        <MudItem xs="12" md="4">
+            <MudPaper Outlined="true" Class="pa-4 rounded-lg h-100 d-flex flex-column justify-space-between">
+                <div>
+                    <MudText Typo="Typo.subtitle2" Class="fw-bold">3. Library Thumbnail (3:4)</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Display="Display.Block" Class="mb-3">
+                        Lightweight card cover for fast library browsing.
+                    </MudText>
+                </div>
+                <div>
+                    <input @ref="_thumbInputRef" type="file" accept="image/png,image/jpeg,image/webp"
+                           @onchange="@(() => _hasThumb = true)" />
+                </div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @if (_isSubmitting)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+        <MudText Typo="Typo.body2">@_statusMessage</MudText>
+    }
+
+    <div class="d-flex justify-end gap-3 mt-6">
+        <MudButton Href="/" Variant="Variant.Text" Disabled="@_isSubmitting">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Size="Size.Large"
+                   StartIcon="@Icons.Material.Filled.AddCircle"
+                   Disabled="@(!CanSubmit)"
+                   OnClick="SubmitComicAsync">
+            Create Comic &amp; Upload Artwork
+        </MudButton>
+    </div>
+</MudPaper>
+
+@code {
+    private readonly CreateComicRequest _request = new() { BookNumber = 1 };
+    private readonly string[] _availableGenres = ["Fantasy", "Sci-Fi", "Mystery", "Adventure", "Action", "Drama"];
+
+    private ElementReference _bannerInputRef;
+    private ElementReference _coverInputRef;
+    private ElementReference _thumbInputRef;
+
+    private bool _hasBanner;
+    private bool _hasCover;
+    private bool _hasThumb;
+    private bool _slugManuallyEdited;
+    private bool _isSubmitting;
+    private string _statusMessage = string.Empty;
+
+    private bool CanSubmit =>
+        !_isSubmitting
+        && !string.IsNullOrWhiteSpace(_request.Title)
+        && !string.IsNullOrWhiteSpace(_request.Slug)
+        && !string.IsNullOrWhiteSpace(_request.Synopsis)
+        && _request.Genres.Count > 0
+        && _hasBanner && _hasCover && _hasThumb;
+
+    private void OnTitleChanged(string value)
+    {
+        _request.Title = value;
+        if (!_slugManuallyEdited)
+        {
+            var chars = value.Trim().ToLowerInvariant()
+                .Select(c => char.IsLetterOrDigit(c) ? c : '-')
+                .ToArray();
+            _request.Slug = string.Join("-", new string(chars).Split('-', StringSplitOptions.RemoveEmptyEntries));
+        }
+    }
+
+    private void ToggleGenre(string genre)
+    {
+        if (!_request.Genres.Remove(genre))
+        {
+            _request.Genres.Add(genre);
+        }
+    }
+
+    private async Task SubmitComicAsync()
+    {
+        _isSubmitting = true;
+        try
+        {
+            _statusMessage = "Requesting secure artwork upload URLs...";
+            StateHasChanged();
+
+            var sas = await Api.RequestComicArtworkSasAsync(new ComicArtworkSasRequest { ComicSlug = _request.Slug });
+
+            _statusMessage = "Compressing & uploading banner, cover, and thumbnail to WebP...";
+            StateHasChanged();
+
+            await Task.WhenAll(
+                JS.InvokeAsync<long>("inkSluiceMedia.compressAndUploadToSas", _bannerInputRef, 0, sas.BannerUploadSasUrl, 1600, 0.85).AsTask(),
+                JS.InvokeAsync<long>("inkSluiceMedia.compressAndUploadToSas", _coverInputRef, 0, sas.CoverUploadSasUrl, 900, 0.85).AsTask(),
+                JS.InvokeAsync<long>("inkSluiceMedia.compressAndUploadToSas", _thumbInputRef, 0, sas.ThumbnailUploadSasUrl, 400, 0.82).AsTask()
+            );
+
+            _request.BannerRelativePath = sas.BannerRelativePath;
+            
+            _request.CoverRelativePath = sas.CoverRelativePath;
+            _request.ThumbnailRelativePath = sas.ThumbnailRelativePath;
+
+            _statusMessage = "Saving comic series...";
+            StateHasChanged();
+
+            var created = await Api.CreateComicAsync(_request);
+            Snackbar.Add($"'{created.Title}' created! Now upload Chapter 1.", Severity.Success);
+            Nav.NavigateTo("/admin/upload");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error creating comic: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}
