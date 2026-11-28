@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="InkSluice.Api/InkSluice.Api.csproj" />
+  <Project Path="InkSluice.Client/InkSluice.Client.csproj" />
+  <Project Path="InkSluice.Shared/InkSluice.Shared.csproj" />
+</Solution>

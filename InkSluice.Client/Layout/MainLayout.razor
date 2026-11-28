@@ -1,0 +1,34 @@
+﻿@inherits LayoutComponentBase
+
+<MudThemeProvider @bind-IsDarkMode="@_isDarkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudText Typo="Typo.h6" Class="fw-bold" Style="letter-spacing:0.5px;">InkSluice</MudText>
+        <MudButton Href="/" Color="Color.Inherit" Class="ml-4">Library</MudButton>
+        <MudSpacer />
+        <MudIconButton Icon="@(_isDarkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
+                       Color="Color.Inherit"
+                       OnClick="@(() => _isDarkMode = !_isDarkMode)"
+                       Title="Toggle Theme" />
+        <MudButton Href="/admin/upload" Variant="Variant.Outlined" Color="Color.Inherit" Size="Size.Small" Class="mx-2">
+            Creator Studio
+        </MudButton>
+        <MudButton Href="/login" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">
+            Sign In
+        </MudButton>
+    </MudAppBar>
+
+    <MudMainContent Class="pt-16 pb-12">
+        <MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _isDarkMode = true;
+}

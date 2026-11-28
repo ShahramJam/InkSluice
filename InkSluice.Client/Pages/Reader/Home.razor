@@ -1,0 +1,166 @@
+﻿@page "/"
+@inject ComicApiClient Api
+
+@if (_allComics is null)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+}
+else
+{
+    @if (!string.IsNullOrEmpty(_loadError))
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-4">@_loadError</MudAlert>
+    }
+
+    @if (FeaturedComic is not null)
+    {
+        <MudPaper Elevation="3" Class="pa-6 pa-md-8 mb-8 rounded-lg" Style="background: linear-gradient(135deg, #1b1d29 0%, #12131a 100%); color: #fff;">
+            <MudText Typo="Typo.overline" Color="Color.Primary">Featured Story</MudText>
+            <MudText Typo="Typo.h3" Class="fw-bold mt-1">@FeaturedComic.Title</MudText>
+            <MudText Typo="Typo.subtitle1" Class="mb-3" Style="opacity:0.85;">@FeaturedComic.Subtitle</MudText>
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                @foreach (var genre in FeaturedComic.Genres)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">@genre</MudChip>
+                }
+            </div>
+
+            <MudText Typo="Typo.body2" Class="mb-5" Style="opacity:0.75;">
+                @FeaturedComic.ChapterCount chapters · @FeaturedComic.TotalPageCount pages
+            </MudText>
+
+            <div class="d-flex flex-wrap gap-3">
+                <MudButton Href="@($"/read/{FeaturedComic.Slug}/1")"
+                           Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.MenuBook">
+                    Start Reading
+                </MudButton>
+                <MudButton Href="@($"/comic/{FeaturedComic.Slug}")"
+                           Variant="Variant.Outlined"
+                           Color="Color.Inherit">
+                    View Chapters
+                </MudButton>
+            </div>
+        </MudPaper>
+    }
+
+    <MudText Typo="Typo.h5" Class="fw-bold mb-4">Library</MudText>
+
+    <MudGrid Class="mb-6" AlignItems="AlignItems.Center">
+        <MudItem xs="12" md="6">
+            <div class="d-flex flex-wrap gap-1">
+                @foreach (var genre in _availableGenres)
+                {
+                    var isSelected = _selectedGenre == genre;
+                    <MudChip T="string"
+                             Color="@(isSelected ? Color.Primary : Color.Default)"
+                             Variant="@(isSelected ? Variant.Filled : Variant.Outlined)"
+                             OnClick="@(() => _selectedGenre = genre)">
+                        @genre
+                    </MudChip>
+                }
+            </div>
+        </MudItem>
+
+        <MudItem xs="12" sm="7" md="4">
+            <MudTextField @bind-Value="_searchQuery"
+                          Immediate="true"
+                          Placeholder="Search books..."
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" />
+        </MudItem>
+
+        <MudItem xs="12" sm="5" md="2">
+            <MudSelect T="string" @bind-Value="_sortBy" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelectItem Value="@("recent")">Recently published</MudSelectItem>
+                <MudSelectItem Value="@("az")">Title A-Z</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+
+    <MudGrid>
+        @foreach (var comic in FilteredComics)
+        {
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <MudCard Elevation="2" Class="h-100 d-flex flex-column">
+                    <MudCardMedia Image="@Api.GetImageUrl(comic.ThumbnailRelativePath)" Height="320" />
+                    <MudCardContent Class="flex-grow-1">
+                        <MudText Typo="Typo.caption" Color="Color.Primary">
+                            @string.Join(" · ", comic.Genres)
+                        </MudText>
+                        <MudText Typo="Typo.h6" Class="mt-1">@comic.Title</MudText>
+                        @if (!string.IsNullOrWhiteSpace(comic.SeriesName))
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Secondary" Display="Display.Block" Class="mb-2">
+                                @comic.SeriesName / Book @(comic.BookNumber ?? 1)
+                            </MudText>
+                        }
+                        <MudText Typo="Typo.body2" Style="opacity:0.85;">@comic.Synopsis</MudText>
+                    </MudCardContent>
+                    <MudCardActions Class="px-4 pb-4 gap-2">
+                        <MudButton Href="@($"/comic/{comic.Slug}")" Variant="Variant.Outlined" Size="Size.Small" FullWidth="true">
+                            Open Book
+                        </MudButton>
+                        <MudButton Href="@($"/read/{comic.Slug}/1")" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" FullWidth="true">
+                            Read
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private List<ComicCardDto>? _allComics;
+    private string _selectedGenre = "All";
+    private string _searchQuery = string.Empty;
+    private string _sortBy = "recent";
+
+    private readonly string[] _availableGenres = ["All", "Fantasy", "Sci-Fi", "Mystery", "Adventure", "Action", "Drama"];
+
+    private ComicCardDto? FeaturedComic => _allComics?.FirstOrDefault(c => c.IsFeatured) ?? _allComics?.FirstOrDefault();
+
+    private IEnumerable<ComicCardDto> FilteredComics
+    {
+        get
+        {
+            if (_allComics is null) return [];
+
+            var query = _allComics.AsEnumerable();
+
+            if (_selectedGenre != "All")
+                query = query.Where(c => c.Genres.Contains(_selectedGenre, StringComparer.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrWhiteSpace(_searchQuery))
+                query = query.Where(c => c.Title.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase)
+                                      || c.Synopsis.Contains(_searchQuery, StringComparison.OrdinalIgnoreCase));
+
+            return _sortBy == "az"
+                ? query.OrderBy(c => c.Title)
+                : query.OrderByDescending(c => c.PublishedAt);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _allComics = await Api.GetComicsAsync();
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"Could not reach InkSluice API: {ex.Message}";
+            _allComics = [];
+        }
+    }
+
+
+    private string? _loadError;
+     
+
+}
