@@ -6,6 +6,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
     <StaticWebAssetSpaFallbackEnabled>true</StaticWebAssetSpaFallbackEnabled>
+    <UserSecretsId>384818f8-4b56-4588-ab5a-69567232f9c3</UserSecretsId>
+    
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,11 +23,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Components\" />
     <Folder Include="Pages\Auth\" />
-    <Folder Include="Pages\Creator\" />
     <Folder Include="Pages\Legal\" />
-    <Folder Include="wwwroot\js\" />
   </ItemGroup>
 
 </Project>

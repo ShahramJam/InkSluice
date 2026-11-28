@@ -4,8 +4,4 @@ GET {{InkSluice.Api_HostAddress}}/openapi/v1.json
 Accept: application/json
 
 ###
-
-GET {{InkSluice.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
+ 

@@ -1,0 +1,263 @@
+﻿@page "/admin/upload"
+@namespace InkSluice.Client.Pages.Creator
+@using InkSluice.Shared.Uploads
+@inject ComicApiClient Api
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<MudText Typo="Typo.h4" Class="fw-bold mb-2">Creator Studio · Upload Chapter</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-6">
+    Pages are automatically compressed to WebP in your browser and uploaded directly to Azure Blob Storage.
+</MudText>
+
+<MudPaper Elevation="2" Class="pa-6 rounded-lg">
+    <MudGrid Spacing="4">
+        <MudItem xs="12" md="6">
+            <MudSelect T="Guid"
+                       Label="Select Comic Series"
+                       @bind-Value="_selectedComicId"
+                       Variant="Variant.Outlined"
+                       Disabled="@_isUploading">
+                @foreach (var comic in _comics)
+                {
+                    <MudSelectItem Value="@comic.Id">@comic.Title (@comic.ChapterCount chapters)</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+
+        <MudItem xs="12" sm="4" md="2">
+            <MudNumericField T="int"
+                             Label="Chapter #"
+                             @bind-Value="_chapterNumber"
+                             Min="1"
+                             Max="10000"
+                             Variant="Variant.Outlined"
+                             Disabled="@_isUploading" />
+        </MudItem>
+
+        <MudItem xs="12" sm="8" md="4">
+            <MudTextField @bind-Value="_chapterTitle"
+                          Label="Chapter Title"
+                          Placeholder="e.g. Beyond the Nebula"
+                          Variant="Variant.Outlined"
+                          MaxLength="150"
+                          Disabled="@_isUploading" />
+        </MudItem>
+
+        <MudItem xs="12">
+            <div class="d-flex flex-wrap align-center gap-3">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.AddPhotoAlternate"
+                           Disabled="@_isUploading"
+                           OnClick="TriggerFilePickerAsync">
+                    Select Comic Pages (PNG / JPG / WebP)
+                </MudButton>
+
+                <input @ref="_fileInputRef"
+                       type="file"
+                       multiple
+                       accept="image/png,image/jpeg,image/webp"
+                       style="display: none;"
+                       @onchange="HandleFilesSelected" />
+
+                @if (_queuedPages.Count > 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                        @_queuedPages.Count page(s) queued
+                    </MudText>
+                }
+            </div>
+        </MudItem>
+    </MudGrid>
+
+    @if (_queuedPages.Count > 0)
+    {
+        <MudDivider Class="my-5" />
+        <MudText Typo="Typo.subtitle1" Class="fw-bold mb-3">Page Reading Order</MudText>
+
+        <MudList T="QueuedPageItem" Dense="true" Class="mb-4">
+            @for (var i = 0; i < _queuedPages.Count; i++)
+            {
+                var index = i;
+                var item = _queuedPages[index];
+                <MudListItem>
+                    <div class="d-flex align-center justify-space-between w-100">
+                        <div class="d-flex align-center gap-3">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Primary">Page @(index + 1)</MudChip>
+                            <MudText Typo="Typo.body2">@item.FileName</MudText>
+                        </div>
+                        <div class="d-flex align-center gap-1">
+                            <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward"
+                                           Size="Size.Small"
+                                           Disabled="@(_isUploading || index == 0)"
+                                           OnClick="@(() => MovePage(index, -1))" />
+                            <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward"
+                                           Size="Size.Small"
+                                           Disabled="@(_isUploading || index == _queuedPages.Count - 1)"
+                                           OnClick="@(() => MovePage(index, 1))" />
+                        </div>
+                    </div>
+                </MudListItem>
+                <MudDivider />
+            }
+        </MudList>
+    }
+
+    @if (_isUploading)
+    {
+        <div class="my-4">
+            <MudText Typo="Typo.body2" Class="mb-1">@_statusMessage</MudText>
+            <MudProgressLinear Color="Color.Primary" Value="@_progressPercent" Rounded="true" Size="Size.Large" />
+        </div>
+    }
+
+    <div class="d-flex justify-end mt-6">
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Size="Size.Large"
+                   StartIcon="@Icons.Material.Filled.CloudUpload"
+                   Disabled="@(!CanSubmit)"
+                   OnClick="UploadAndPublishAsync">
+            Compress, Upload &amp; Publish Chapter
+        </MudButton>
+    </div>
+</MudPaper>
+
+@code {
+    private sealed record QueuedPageItem(int OriginalFileIndex, string FileName);
+
+    private ElementReference _fileInputRef;
+    private List<ComicCardDto> _comics = [];
+    private Guid _selectedComicId;
+    private int _chapterNumber = 1;
+    private string _chapterTitle = string.Empty;
+    private List<QueuedPageItem> _queuedPages = [];
+
+    private bool _isUploading;
+    private double _progressPercent;
+    private string _statusMessage = string.Empty;
+
+    private bool CanSubmit =>
+        !_isUploading
+        && _selectedComicId != Guid.Empty
+        && _chapterNumber >= 1
+        && !string.IsNullOrWhiteSpace(_chapterTitle)
+        && _queuedPages.Count > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _comics = await Api.GetComicsAsync();
+        if (_comics.Count > 0)
+        {
+            _selectedComicId = _comics[0].Id;
+            _chapterNumber = _comics[0].ChapterCount + 1;
+        }
+    }
+
+    private async Task TriggerFilePickerAsync()
+    {
+        await JS.InvokeVoidAsync("eval", "document.querySelector('input[type=file]').click()");
+    }
+
+    private async Task HandleFilesSelected(ChangeEventArgs _)
+    {
+        var fileNames = await JS.InvokeAsync<string[]>(
+            "eval",
+            "Array.from(document.querySelector('input[type=file]').files).map(f => f.name)");
+
+        _queuedPages = fileNames
+            .Select((name, idx) => new QueuedPageItem(idx, name))
+            .OrderBy(p => p.FileName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private void MovePage(int index, int delta)
+    {
+        var newIndex = index + delta;
+        if (newIndex < 0 || newIndex >= _queuedPages.Count)
+        {
+            return;
+        }
+
+        (_queuedPages[index], _queuedPages[newIndex]) = (_queuedPages[newIndex], _queuedPages[index]);
+    }
+
+    private async Task UploadAndPublishAsync()
+    {
+        var selectedComic = _comics.FirstOrDefault(c => c.Id == _selectedComicId);
+        if (selectedComic is null)
+        {
+            return;
+        }
+
+        _isUploading = true;
+        _progressPercent = 5;
+
+        try
+        {
+            // Step 1: Request short-lived SAS upload URLs
+            _statusMessage = "Requesting secure upload permissions...";
+            StateHasChanged();
+
+            var sasRequest = new SasUploadRequest
+            {
+                ComicSlug = selectedComic.Slug,
+                ChapterNumber = _chapterNumber,
+                FileNames = _queuedPages.Select(p => p.FileName).ToList()
+            };
+
+            var sasResponse = await Api.RequestChapterSasUrlsAsync(sasRequest);
+            var publishedPages = new List<PageDto>(sasResponse.Targets.Count);
+
+            // Step 2 & 3: Compress each page to WebP in browser & upload directly to Blob Storage
+            for (var i = 0; i < sasResponse.Targets.Count; i++)
+            {
+                var target = sasResponse.Targets[i];
+                var queuedItem = _queuedPages[i];
+
+                _statusMessage = $"Compressing & uploading page {i + 1} of {sasResponse.Targets.Count}...";
+                _progressPercent = 10 + (80.0 * i / sasResponse.Targets.Count);
+                StateHasChanged();
+
+                await JS.InvokeAsync<long>(
+                    "inkSluiceMedia.compressAndUploadToSas",
+                    _fileInputRef,
+                    queuedItem.OriginalFileIndex,
+                    target.UploadSasUrl,
+                    1600,
+                    0.85);
+
+                publishedPages.Add(new PageDto(target.PageNumber, target.RelativePath));
+            }
+
+            // Step 4: Save chapter metadata in Azure SQL / LocalDB
+            _statusMessage = "Publishing chapter metadata...";
+            _progressPercent = 95;
+            StateHasChanged();
+
+            var publishRequest = new PublishChapterRequest
+            {
+                ComicId = selectedComic.Id,
+                ChapterNumber = _chapterNumber,
+                Title = _chapterTitle,
+                Pages = publishedPages
+            };
+
+            await Api.PublishChapterAsync(publishRequest);
+            _progressPercent = 100;
+
+            Snackbar.Add($"Chapter {_chapterNumber} published!", Severity.Success);
+            Nav.NavigateTo($"/read/{selectedComic.Slug}/{_chapterNumber}");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Upload error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isUploading = false;
+        }
+    }
+}

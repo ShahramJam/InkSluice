@@ -4,6 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
+    <UserSecretsId>ecc47cf6-c194-45cd-8459-58dd7ca50ceb</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -30,8 +31,6 @@
 
   <ItemGroup>
     <Folder Include="Features\Auth\" />
-    <Folder Include="Features\Comments\" />
-    <Folder Include="Features\Uploads\" />
     <Folder Include="Migrations\" />
   </ItemGroup>
 

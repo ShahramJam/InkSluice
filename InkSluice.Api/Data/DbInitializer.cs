@@ -1,6 +1,9 @@
-﻿using InkSluice.Api.Data.Entities;
+﻿using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
+using InkSluice.Api.Data.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
@@ -14,6 +17,37 @@ public static class DbInitializer
     public static async Task SeedAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
+
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+
+         
+        var storageConn = configuration["AzureStorage:ConnectionString"];
+        var containerName = configuration["AzureStorage:ContainerName"] ?? "media";
+
+        if (!string.IsNullOrWhiteSpace(storageConn))
+        {
+            var blobServiceClient = new BlobServiceClient(storageConn);
+
+            // Allow direct browser PUT/GET uploads from Blazor WASM
+            var properties = await blobServiceClient.GetPropertiesAsync();
+            if (properties.Value.Cors.Count == 0)
+            {
+                properties.Value.Cors.Add(new BlobCorsRule
+                {
+                    AllowedOrigins = "https://localhost:7001",
+                    AllowedMethods = "GET,PUT,OPTIONS",
+                    AllowedHeaders = "*",
+                    ExposedHeaders = "*",
+                    MaxAgeInSeconds = 3600
+                });
+                await blobServiceClient.SetPropertiesAsync(properties.Value);
+            }
+
+            var containerClient = blobServiceClient.GetBlobContainerClient(containerName);
+            await containerClient.CreateIfNotExistsAsync(PublicAccessType.Blob);
+        }
+          
+
         var db = scope.ServiceProvider.GetRequiredService<InkSluiceDbContext>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<int>>>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();

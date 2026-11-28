@@ -46,9 +46,11 @@ public record ChapterReadDto(
     string ComicTitle,
     int ChapterNumber,
     string Title,
-    Guid? PreviousChapterId,
-    Guid? NextChapterId,
+    int? PreviousChapterNumber,
+    int? NextChapterNumber,
     List<PageDto> Pages);
+
+ 
 
 public record PageDto(int PageNumber, string RelativeImagePath);
 

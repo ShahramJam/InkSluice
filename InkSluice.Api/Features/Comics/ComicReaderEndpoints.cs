@@ -123,10 +123,10 @@ public sealed class ComicReaderEndpoints : IEndpoint
         {
             return TypedResults.NotFound();
         }
-
+       
         var currentChapter = comic.Chapters[currentIndex];
-        var prevChapterId = currentIndex > 0 ? comic.Chapters[currentIndex - 1].Id : (Guid?)null;
-        var nextChapterId = currentIndex < comic.Chapters.Count - 1 ? comic.Chapters[currentIndex + 1].Id : (Guid?)null;
+        var prevChapterNumber = currentIndex > 0 ? comic.Chapters[currentIndex - 1].ChapterNumber : (int?)null;
+        var nextChapterNumber = currentIndex < comic.Chapters.Count - 1 ? comic.Chapters[currentIndex + 1].ChapterNumber : (int?)null;
 
         var pages = await db.Pages
             .AsNoTracking()
@@ -141,8 +141,8 @@ public sealed class ComicReaderEndpoints : IEndpoint
             comic.Title,
             currentChapter.ChapterNumber,
             currentChapter.Title,
-            prevChapterId,
-            nextChapterId,
+            prevChapterNumber,
+            nextChapterNumber,
             pages);
 
         return TypedResults.Ok(dto);

@@ -1,0 +1,253 @@
+﻿@namespace InkSluice.Client.Components
+@using InkSluice.Shared.Comments
+@inject ComicApiClient Api
+@inject ISnackbar Snackbar
+
+<MudPaper Elevation="2" Class="pa-5 mt-8 rounded-lg mx-auto" Style="max-width: 820px;">
+    <MudText Typo="Typo.h6" Class="fw-bold mb-4">
+        Comments (@TotalCommentCount)
+    </MudText>
+
+    <!-- New Top-Level Comment Form -->
+    <EditForm Model="@_newComment" OnValidSubmit="SubmitTopLevelCommentAsync">
+        <DataAnnotationsValidator />
+        <MudTextField @bind-Value="_newComment.Body"
+                      For="@(() => _newComment.Body)"
+                      Label="Write a comment..."
+                      Variant="Variant.Outlined"
+                      Lines="3"
+                      MaxLength="2000"
+                      Counter="2000"
+                      Disabled="@_isSubmitting" />
+        <div class="d-flex justify-end mt-2 mb-6">
+            <MudButton ButtonType="ButtonType.Submit"
+                       Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       Disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_newComment.Body))"
+                       StartIcon="@Icons.Material.Filled.Send">
+                Post Comment
+            </MudButton>
+        </div>
+    </EditForm>
+
+    @if (_isLoading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else if (_comments.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="py-4 text-center">
+            No comments yet. Be the first to share your thoughts!
+        </MudText>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-4">
+            @foreach (var comment in _comments)
+            {
+                <MudPaper Outlined="true" Class="pa-4 rounded-lg">
+                    <div class="d-flex align-center justify-space-between mb-1">
+                        <div class="d-flex align-center gap-2">
+                            <MudAvatar Size="Size.Small" Color="Color.Primary">
+                                @(string.IsNullOrEmpty(comment.AuthorDisplayName) ? "?" : comment.AuthorDisplayName[0])
+                            </MudAvatar>
+                            <MudText Typo="Typo.subtitle2" Class="fw-bold">@comment.AuthorDisplayName</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @comment.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy · HH:mm")
+                            </MudText>
+                        </div>
+
+                        @if (!comment.IsDeleted)
+                        {
+                            <div class="d-flex align-center gap-1">
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Text"
+                                           StartIcon="@Icons.Material.Filled.Reply"
+                                           OnClick="@(() => ToggleReplyBox(comment.Id))">
+                                    Reply
+                                </MudButton>
+                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
+                                               Size="Size.Small"
+                                               Color="Color.Error"
+                                               Title="Delete comment"
+                                               OnClick="@(() => DeleteCommentAsync(comment.Id))" />
+                            </div>
+                        }
+                    </div>
+
+                    <MudText Typo="Typo.body2"
+                             Class="mt-2"
+                             Style="@(comment.IsDeleted ? "font-style: italic; opacity: 0.6;" : "white-space: pre-wrap;")">
+                        @comment.Body
+                    </MudText>
+
+                    <!-- Inline Reply Input -->
+                    @if (_replyingToId == comment.Id)
+                    {
+                        <div class="mt-3 pl-4" style="border-left: 2px solid var(--mud-palette-primary);">
+                            <MudTextField @bind-Value="_replyBody"
+                                          Label="Write a reply..."
+                                          Variant="Variant.Outlined"
+                                          Lines="2"
+                                          MaxLength="2000"
+                                          Disabled="@_isSubmitting" />
+                            <div class="d-flex justify-end gap-2 mt-2">
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Text"
+                                           OnClick="@(() => _replyingToId = null)">
+                                    Cancel
+                                </MudButton>
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           Disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_replyBody))"
+                                           OnClick="@(() => SubmitReplyAsync(comment.Id))">
+                                    Post Reply
+                                </MudButton>
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Nested Replies -->
+                    @if (comment.Replies.Count > 0)
+                    {
+                        <div class="d-flex flex-column gap-3 mt-3 pl-4" style="border-left: 2px solid rgba(128,128,128,0.3);">
+                            @foreach (var reply in comment.Replies)
+                            {
+                                <div>
+                                    <div class="d-flex align-center justify-space-between">
+                                        <div class="d-flex align-center gap-2">
+                                            <MudText Typo="Typo.subtitle2" Class="fw-bold">@reply.AuthorDisplayName</MudText>
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                                @reply.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy · HH:mm")
+                                            </MudText>
+                                        </div>
+                                        @if (!reply.IsDeleted)
+                                        {
+                                            <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
+                                                           Size="Size.Small"
+                                                           Color="Color.Error"
+                                                           Title="Delete reply"
+                                                           OnClick="@(() => DeleteCommentAsync(reply.Id))" />
+                                        }
+                                    </div>
+                                    <MudText Typo="Typo.body2"
+                                             Class="mt-1"
+                                             Style="@(reply.IsDeleted ? "font-style: italic; opacity: 0.6;" : "white-space: pre-wrap;")">
+                                        @reply.Body
+                                    </MudText>
+                                </div>
+                            }
+                        </div>
+                    }
+                </MudPaper>
+            }
+        </div>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public Guid ChapterId { get; set; }
+
+    private List<CommentDto> _comments = [];
+    private CreateCommentRequest _newComment = new();
+    private Guid? _replyingToId;
+    private string _replyBody = string.Empty;
+    private bool _isLoading = true;
+    private bool _isSubmitting;
+
+    private int TotalCommentCount => _comments.Count + _comments.Sum(c => c.Replies.Count);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadCommentsAsync();
+    }
+
+    private async Task LoadCommentsAsync()
+    {
+        _isLoading = true;
+        _comments = await Api.GetChapterCommentsAsync(ChapterId);
+        _isLoading = false;
+    }
+
+    private async Task SubmitTopLevelCommentAsync()
+    {
+        _isSubmitting = true;
+        try
+        {
+            var created = await Api.PostCommentAsync(ChapterId, _newComment);
+            if (created is not null)
+            {
+                _comments.Insert(0, created);
+                _newComment = new CreateCommentRequest();
+                Snackbar.Add("Comment posted!", Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not post comment: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private void ToggleReplyBox(Guid commentId)
+    {
+        if (_replyingToId == commentId)
+        {
+            _replyingToId = null;
+        }
+        else
+        {
+            _replyingToId = commentId;
+            _replyBody = string.Empty;
+        }
+    }
+
+    private async Task SubmitReplyAsync(Guid parentCommentId)
+    {
+        _isSubmitting = true;
+        try
+        {
+            var request = new CreateCommentRequest
+            {
+                ParentCommentId = parentCommentId,
+                Body = _replyBody
+            };
+
+            var created = await Api.PostCommentAsync(ChapterId, request);
+            if (created is not null)
+            {
+                var parent = _comments.FirstOrDefault(c => c.Id == parentCommentId);
+                parent?.Replies.Add(created);
+                _replyingToId = null;
+                _replyBody = string.Empty;
+                Snackbar.Add("Reply posted!", Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not post reply: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+    private async Task DeleteCommentAsync(Guid commentId)
+    {
+        try
+        {
+            await Api.DeleteCommentAsync(ChapterId, commentId);
+            await LoadCommentsAsync();
+            Snackbar.Add("Comment deleted.", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not delete comment: {ex.Message}", Severity.Error);
+        }
+    }
+}
+ 

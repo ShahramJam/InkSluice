@@ -1,0 +1,203 @@
+﻿@using InkSluice.Client.Components
+@page "/read/{Slug}/{ChapterNumber:int}"
+@namespace InkSluice.Client.Pages.Reader
+@inject ComicApiClient Api
+@inject NavigationManager Nav
+
+@if (_isLoading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+}
+else if (_chapter is null)
+{
+    <MudAlert Severity="Severity.Warning" Class="my-4">
+        Chapter not found. <MudLink Href="@($"/comic/{Slug}")">Back to Comic</MudLink>
+    </MudAlert>
+}
+else
+{
+    <!-- Reader Control Bar -->
+    <MudPaper Elevation="2" Class="pa-3 mb-4 rounded-lg d-flex flex-wrap align-center justify-space-between gap-2">
+        <div class="d-flex align-center gap-2">
+            <MudIconButton Href="@($"/comic/{_chapter.ComicSlug}")"
+                           Icon="@Icons.Material.Filled.ArrowBack"
+                           Title="Back to Chapters" />
+            <div>
+                <MudText Typo="Typo.subtitle2" Color="Color.Primary">@_chapter.ComicTitle</MudText>
+                <MudText Typo="Typo.body2" Class="fw-bold">
+                    Chapter @_chapter.ChapterNumber: @_chapter.Title
+                </MudText>
+            </div>
+        </div>
+
+        <!-- Reading Mode Switch (Vertical Scroll vs Page-by-Page) -->
+        <MudButtonGroup Variant="Variant.Outlined" Size="Size.Small">
+            <MudButton Color="@(!_isPageMode ? Color.Primary : Color.Default)"
+                       Variant="@(!_isPageMode ? Variant.Filled : Variant.Outlined)"
+                       StartIcon="@Icons.Material.Filled.ViewStream"
+                       OnClick="@(() => _isPageMode = false)">
+                Vertical Scroll
+            </MudButton>
+            <MudButton Color="@(_isPageMode ? Color.Primary : Color.Default)"
+                       Variant="@(_isPageMode ? Variant.Filled : Variant.Outlined)"
+                       StartIcon="@Icons.Material.Filled.AutoStories"
+                       OnClick="@(() => _isPageMode = true)">
+                Page by Page
+            </MudButton>
+        </MudButtonGroup>
+
+        <!-- Chapter Prev/Next Controls -->
+        <div class="d-flex align-center gap-1">
+            <MudButton Disabled="@(_chapter.PreviousChapterNumber is null)"
+                       Href="@($"/read/{_chapter.ComicSlug}/{_chapter.PreviousChapterNumber}")"
+                       Variant="Variant.Outlined"
+                       Size="Size.Small"
+                       StartIcon="@Icons.Material.Filled.NavigateBefore">
+                Prev Ch.
+            </MudButton>
+            <MudButton Disabled="@(_chapter.NextChapterNumber is null)"
+                       Href="@($"/read/{_chapter.ComicSlug}/{_chapter.NextChapterNumber}")"
+                       Variant="Variant.Outlined"
+                       Size="Size.Small"
+                       EndIcon="@Icons.Material.Filled.NavigateNext">
+                Next Ch.
+            </MudButton>
+        </div>
+    </MudPaper>
+
+    @if (_chapter.Pages.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">This chapter has no pages yet.</MudAlert>
+    }
+    else if (!_isPageMode)
+    {
+        <!-- VERTICAL SCROLL MODE (Webtoon / Seamless Strip) -->
+        <div class="d-flex flex-column align-center mx-auto" style="max-width: 820px;">
+            @foreach (var comicPage in _chapter.Pages)
+            {
+                <img src="@Api.GetImageUrl(comicPage.RelativeImagePath, $"{_chapter.ComicTitle} - Ch.{_chapter.ChapterNumber} P.{comicPage.PageNumber}")"
+                     alt="Page @comicPage.PageNumber"
+                     loading="lazy"
+                     style="width: 100%; height: auto; display: block;" />
+            }
+        </div>
+    }
+    else
+    {
+        <!-- PAGE-BY-PAGE MODE (Manga / Comic Book View with Keyboard Support) -->
+        var currentPage = _chapter.Pages[_currentPageIndex];
+
+        <div tabindex="0"
+             @ref="_readerContainer"
+             @onkeydown="HandleKeyDown"
+             class="d-flex flex-column align-center mx-auto outline-none"
+             style="max-width: 820px; outline: none;">
+
+            <div class="position-relative w-100 d-flex justify-center" style="cursor: pointer;" @onclick="NextPage">
+                <img src="@Api.GetImageUrl(currentPage.RelativeImagePath, $"{_chapter.ComicTitle} - Ch.{_chapter.ChapterNumber} P.{currentPage.PageNumber}")"
+                     alt="Page @currentPage.PageNumber"
+                     style="max-width: 100%; max-height: 82vh; object-fit: contain; border-radius: 6px;" />
+            </div>
+
+            <!-- Page Navigation Bar -->
+            <MudPaper Elevation="2" Class="pa-3 mt-4 rounded-lg d-flex align-center justify-center gap-4 w-100">
+                <MudButton Disabled="@(_currentPageIndex == 0)"
+                           OnClick="PreviousPage"
+                           Variant="Variant.Outlined"
+                           StartIcon="@Icons.Material.Filled.ChevronLeft">
+                    Previous Page
+                </MudButton>
+
+                <MudText Typo="Typo.body2" Class="fw-bold">
+                    Page @(_currentPageIndex + 1) of @_chapter.Pages.Count
+                </MudText>
+
+                <MudButton Disabled="@(_currentPageIndex >= _chapter.Pages.Count - 1)"
+                           OnClick="NextPage"
+                           Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           EndIcon="@Icons.Material.Filled.ChevronRight">
+                    Next Page
+                </MudButton>
+            </MudPaper>
+
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
+                Tip: Click the page or use Left / Right arrow keys to turn pages.
+            </MudText>
+        </div>
+    }
+
+    <!-- Bottom Chapter Navigation Footer -->
+    <MudPaper Elevation="1" Class="pa-4 mt-8 rounded-lg d-flex justify-space-between align-center mx-auto" Style="max-width: 820px;">
+        <MudButton Disabled="@(_chapter.PreviousChapterNumber is null)"
+                   Href="@($"/read/{_chapter.ComicSlug}/{_chapter.PreviousChapterNumber}")"
+                   Variant="Variant.Outlined"
+                   StartIcon="@Icons.Material.Filled.NavigateBefore">
+            Previous Chapter
+        </MudButton>
+
+        <MudButton Href="@($"/comic/{_chapter.ComicSlug}")" Variant="Variant.Text">
+            All Chapters
+        </MudButton>
+
+        <MudButton Disabled="@(_chapter.NextChapterNumber is null)"
+                   Href="@($"/read/{_chapter.ComicSlug}/{_chapter.NextChapterNumber}")"
+                   Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   EndIcon="@Icons.Material.Filled.NavigateNext">
+            Next Chapter
+        </MudButton>
+    </MudPaper>
+    <CommentSection ChapterId="@_chapter.Id" />
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    [Parameter] public int ChapterNumber { get; set; }
+
+    private ChapterReadDto? _chapter;
+    private bool _isLoading = true;
+    private bool _isPageMode;
+    private int _currentPageIndex;
+    private ElementReference _readerContainer;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _isLoading = true;
+        _currentPageIndex = 0;
+        _chapter = await Api.GetChapterAsync(Slug, ChapterNumber);
+        _isLoading = false;
+    }
+
+    private void PreviousPage()
+    {
+        if (_currentPageIndex > 0)
+        {
+            _currentPageIndex--;
+        }
+    }
+
+    private void NextPage()
+    {
+        if (_chapter is not null && _currentPageIndex < _chapter.Pages.Count - 1)
+        {
+            _currentPageIndex++;
+        }
+        else if (_chapter?.NextChapterNumber is not null)
+        {
+            Nav.NavigateTo($"/read/{_chapter.ComicSlug}/{_chapter.NextChapterNumber}");
+        }
+    }
+
+    private void HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowRight")
+        {
+            NextPage();
+        }
+        else if (e.Key == "ArrowLeft")
+        {
+            PreviousPage();
+        }
+    }
+}
