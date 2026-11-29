@@ -3,6 +3,7 @@
 @namespace InkSluice.Client.Pages.Reader
 @inject ComicApiClient Api
 @inject NavigationManager Nav
+@inject ReadingProgressService ProgressService
 
 @if (_isLoading)
 {
@@ -173,6 +174,14 @@ else
         _isLoading = true;
         _currentPageIndex = 0;
         _chapter = await Api.GetChapterAsync(Slug, ChapterNumber);
+        if (_chapter is not null)
+        {
+            await ProgressService.SaveProgressAsync(
+                _chapter.ComicSlug,
+                _chapter.ComicTitle,
+                _chapter.ChapterNumber,
+                _chapter.Title);
+        }
         _isLoading = false;
     }
 

@@ -1,0 +1,21 @@
+﻿@page "/terms"
+@namespace InkSluice.Client.Pages.Legal
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-4">
+    <MudPaper Elevation="2" Class="pa-6 pa-md-8 rounded-lg">
+        <MudText Typo="Typo.h4" Class="fw-bold mb-2">Terms of Use &amp; Copyright</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mb-6">
+            Last updated: @DateTime.UtcNow.ToString("MMMM yyyy")
+        </MudText>
+
+        <MudText Typo="Typo.h6" Class="fw-bold mt-4 mb-2">1. Artwork &amp; Story Copyright</MudText>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            All comics, illustrations, characters, and written stories published on InkSluice are protected by copyright and belong exclusively to their respective creator. Unauthorized redistribution, scraping, or commercial reuse is prohibited.
+        </MudText>
+
+        <MudText Typo="Typo.h6" Class="fw-bold mt-4 mb-2">2. Community Guidelines</MudText>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            Readers are welcome to share feedback and theories in chapter comment sections. Spam, harassment, or abusive content may be removed at the creator's discretion.
+        </MudText>
+    </MudPaper>
+</MudContainer>

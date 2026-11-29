@@ -1,0 +1,121 @@
+﻿@page "/admin/help"
+@namespace InkSluice.Client.Pages.Creator
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-4">
+    <div class="d-flex flex-wrap align-center justify-space-between gap-3 mb-6">
+        <div>
+            <MudText Typo="Typo.h4" Class="fw-bold">Creator Artwork &amp; Upload Guide</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                Recommended image dimensions, aspect ratios, and export tips for sharp display across all devices.
+            </MudText>
+        </div>
+        <div class="d-flex gap-2">
+            <MudButton Href="/admin/comics/new" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AddCircle">
+                New Comic
+            </MudButton>
+            <MudButton Href="/admin/upload" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload">
+                Upload Chapter
+            </MudButton>
+        </div>
+    </div>
+
+    <MudPaper Elevation="2" Class="pa-6 rounded-lg mb-6">
+        <MudText Typo="Typo.h6" Class="fw-bold mb-2">Recommended Image Dimensions</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+            InkSluice automatically compresses and converts your PNG or JPG uploads to lightweight WebP files in your browser before uploading.
+        </MudText>
+
+        <MudSimpleTable Striped="true" Hover="true" Bordered="true" Dense="false">
+            <thead>
+                <tr>
+                    <th>Image Slot</th>
+                    <th>Recommended Source Size</th>
+                    <th>Aspect Ratio</th>
+                    <th>Auto-Optimized Output</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Hero Banner</strong></td>
+                    <td>1920 &times; 640 px (or 1920 &times; 800 px)</td>
+                    <td>2.4:1 to 3:1 (Wide)</td>
+                    <td>1600 px wide WebP (85% quality)</td>
+                </tr>
+                <tr>
+                    <td><strong>Full Book Cover</strong></td>
+                    <td>1200 &times; 1600 px</td>
+                    <td>3:4 (Portrait)</td>
+                    <td>900 px wide WebP (85% quality)</td>
+                </tr>
+                <tr>
+                    <td><strong>Library Thumbnail</strong></td>
+                    <td>600 &times; 800 px (or reuse 3:4 cover)</td>
+                    <td>3:4 (Portrait)</td>
+                    <td>400 px wide WebP (82% quality)</td>
+                </tr>
+                <tr>
+                    <td><strong>Standard Comic Page</strong></td>
+                    <td>1600 &times; 2400 px (or 1600 &times; 2260 px)</td>
+                    <td>2:3 or A4/B5</td>
+                    <td>1600 px wide WebP (85% quality)</td>
+                </tr>
+                <tr>
+                    <td><strong>Webtoon / Vertical Scroll Page</strong></td>
+                    <td>1600 &times; 3200 px (max 4000 px tall)</td>
+                    <td>1:2 to 1:2.5</td>
+                    <td>1600 px wide WebP (85% quality)</td>
+                </tr>
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+
+    <MudGrid Spacing="4">
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-5 rounded-lg h-100">
+                <div class="d-flex align-center gap-2 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.CropLandscape" Color="Color.Primary" />
+                    <MudText Typo="Typo.subtitle1" Class="fw-bold">Hero Banner Composition</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Style="line-height: 1.65;">
+                    Place your main character or focal artwork on the <strong>right half</strong> of the banner. The left 45% has a dark readability gradient behind the book title, genre tags, and action buttons.
+                </MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-5 rounded-lg h-100">
+                <div class="d-flex align-center gap-2 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.PhotoLibrary" Color="Color.Primary" />
+                    <MudText Typo="Typo.subtitle1" Class="fw-bold">Reuse Cover for Thumbnail</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Style="line-height: 1.65;">
+                    You do not need to manually export a separate small thumbnail. Select your <strong>1200 &times; 1600 px (3:4)</strong> cover image in both slots—InkSluice automatically scales the thumbnail down to 400 px wide (~40 KB) for fast library browsing.
+                </MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-5 rounded-lg h-100">
+                <div class="d-flex align-center gap-2 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.HighQuality" Color="Color.Primary" />
+                    <MudText Typo="Typo.subtitle1" Class="fw-bold">Best Export Settings</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Style="line-height: 1.65;">
+                    Export lossless <strong>PNG</strong> (or <strong>JPG at 95%+</strong>) from Clip Studio Paint, Procreate, or Photoshop. Avoid heavy pre-compression so your artwork is only compressed once during WebP conversion.
+                </MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="pa-5 rounded-lg h-100">
+                <div class="d-flex align-center gap-2 mb-2">
+                    <MudIcon Icon="@Icons.Material.Filled.TextFields" Color="Color.Primary" />
+                    <MudText Typo="Typo.subtitle1" Class="fw-bold">Lettering &amp; Vertical Slices</MudText>
+                </div>
+                <MudText Typo="Typo.body2" Style="line-height: 1.65;">
+                    At 1600 px page width, keep speech bubble text at least <strong>18–22 px</strong> so dialogue stays easy to read on phones. For tall vertical-scroll episodes, slice strips under <strong>4000 px</strong> tall and name files in order (e.g., <code>01.png</code>, <code>02.png</code>).
+                </MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>

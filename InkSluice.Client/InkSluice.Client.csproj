@@ -22,8 +22,4 @@
     <ProjectReference Include="..\InkSluice.Shared\InkSluice.Shared.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Pages\Legal\" />
-  </ItemGroup>
-
 </Project>

@@ -33,7 +33,13 @@
                 <MudMenuItem Href="/admin/upload" Icon="@Icons.Material.Filled.CloudUpload">
                     Upload Chapter
                 </MudMenuItem>
+                <MudDivider />
+                <MudMenuItem Href="/admin/help" Icon="@Icons.Material.Filled.HelpOutline">
+                    Artwork Size Guide
+                </MudMenuItem>
+
             </MudMenu>
+           
         </AuthorizeView>
 
         <AuthorizeView>
@@ -55,6 +61,18 @@
         <MudContainer MaxWidth="MaxWidth.Large" Class="mt-6">
             @Body
         </MudContainer>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="mt-12 pt-4" Style="border-top: 1px solid rgba(128,128,128,0.2);">
+            <div class="d-flex flex-wrap align-center justify-space-between gap-2">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    © @DateTime.UtcNow.Year InkSluice. All artwork and stories reserved.
+                </MudText>
+                <div class="d-flex gap-4">
+                    <MudLink Href="/privacy" Typo="Typo.caption" Color="Color.Secondary">Privacy Policy</MudLink>
+                    <MudLink Href="/terms" Typo="Typo.caption" Color="Color.Secondary">Terms &amp; Copyright</MudLink>
+                </div>
+            </div>
+        </MudContainer>
+
     </MudMainContent>
 </MudLayout>
 

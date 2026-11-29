@@ -1,0 +1,26 @@
+﻿@page "/privacy"
+@namespace InkSluice.Client.Pages.Legal
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="py-4">
+    <MudPaper Elevation="2" Class="pa-6 pa-md-8 rounded-lg">
+        <MudText Typo="Typo.h4" Class="fw-bold mb-2">Privacy Policy</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mb-6">
+            Last updated: @DateTime.UtcNow.ToString("MMMM yyyy")
+        </MudText>
+
+        <MudText Typo="Typo.h6" Class="fw-bold mt-4 mb-2">1. Information We Collect</MudText>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            InkSluice collects only the minimum account information required to operate reader accounts and chapter discussions: your chosen display name, email address, and encrypted password hash. Reading progress is stored locally in your browser's local storage.
+        </MudText>
+
+        <MudText Typo="Typo.h6" Class="fw-bold mt-4 mb-2">2. How We Use Your Data</MudText>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            Your account details are used strictly to authenticate your session and display your chosen name next to comments you post. We do not sell, rent, or share personal data with third-party advertisers.
+        </MudText>
+
+        <MudText Typo="Typo.h6" Class="fw-bold mt-4 mb-2">3. Account &amp; Comment Deletion</MudText>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            You can delete any comment you have posted at any time directly from the chapter reader. To request full account deletion, contact the site creator.
+        </MudText>
+    </MudPaper>
+</MudContainer>

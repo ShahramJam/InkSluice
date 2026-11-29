@@ -1,6 +1,7 @@
 ﻿@page "/comic/{Slug}"
 @namespace InkSluice.Client.Pages.Reader
 @inject ComicApiClient Api
+@inject ReadingProgressService ProgressService
 
 @if (_isLoading)
 {
@@ -8,70 +9,71 @@
 }
 else if (_comic is null)
 {
-    <MudAlert Severity="Severity.Warning" Class="my-4">
-        Comic not found. <MudLink Href="/">Return to Library</MudLink>
+    <MudAlert Severity="Severity.Warning" Class="my-6">
+        Comic not found. <MudLink Href="/">Return to library</MudLink>.
     </MudAlert>
 }
 else
 {
-    <MudButton Href="/" StartIcon="@Icons.Material.Filled.ArrowBack" Variant="Variant.Text" Class="mb-4">
+    <MudButton Href="/" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mb-4">
         Back to Library
     </MudButton>
 
-    <MudPaper Elevation="2" Class="pa-6 mb-6 rounded-lg">
-        <MudGrid Spacing="4">
-            <MudItem xs="12" sm="4" md="3">
+    <MudGrid Spacing="4" Class="mb-8">
+        <MudItem xs="12" sm="4" md="3">
+            <MudPaper Elevation="3" Class="overflow-hidden rounded-lg">
                 <MudImage Src="@Api.GetImageUrl(_comic.CoverRelativePath, _comic.Title)"
                           Alt="@_comic.Title"
-                          Fluid="true"
-                          Class="rounded-lg elevation-3" />
-            </MudItem>
+                          Fluid="true" />
+            </MudPaper>
+        </MudItem>
 
-            <MudItem xs="12" sm="8" md="9" Class="d-flex flex-column">
-                @if (!string.IsNullOrWhiteSpace(_comic.SeriesName))
-                {
-                    <MudText Typo="Typo.overline" Color="Color.Primary">
-                        @_comic.SeriesName · Book @(_comic.BookNumber ?? 1)
-                    </MudText>
-                }
-
-                <MudText Typo="Typo.h3" Class="fw-bold">@_comic.Title</MudText>
-
-                @if (!string.IsNullOrWhiteSpace(_comic.Subtitle))
-                {
-                    <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mb-3">
-                        @_comic.Subtitle
-                    </MudText>
-                }
-
-                <div class="d-flex flex-wrap gap-2 mb-4">
-                    @foreach (var genre in _comic.Genres)
-                    {
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">
-                            @genre
-                        </MudChip>
-                    }
-                </div>
-
-                <MudText Typo="Typo.body1" Class="mb-6 flex-grow-1" Style="line-height: 1.7;">
-                    @_comic.Synopsis
+        <MudItem xs="12" sm="8" md="9">
+            @if (!string.IsNullOrWhiteSpace(_comic.SeriesName))
+            {
+                <MudText Typo="Typo.overline" Color="Color.Primary">
+                    @_comic.SeriesName · Book @(_comic.BookNumber ?? 1)
                 </MudText>
+            }
 
-                @if (_comic.Chapters.Count > 0)
+            <MudText Typo="Typo.h3" Class="fw-bold">@_comic.Title</MudText>
+            <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mb-3">@_comic.Subtitle</MudText>
+
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                @foreach (var genre in _comic.Genres)
                 {
-                    <div>
-                        <MudButton Href="@($"/read/{_comic.Slug}/{_comic.Chapters.First().ChapterNumber}")"
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@genre</MudChip>
+                }
+            </div>
+
+            <MudText Typo="Typo.body1" Class="mb-6" Style="max-width: 720px; line-height: 1.7;">
+                @_comic.Synopsis
+            </MudText>
+
+            @if (_comic.Chapters.Count > 0)
+            {
+                <div class="d-flex flex-wrap gap-3">
+                    @if (_savedProgress is not null)
+                    {
+                        <MudButton Href="@($"/read/{_comic.Slug}/{_savedProgress.ChapterNumber}")"
                                    Variant="Variant.Filled"
                                    Color="Color.Primary"
                                    Size="Size.Large"
-                                   StartIcon="@Icons.Material.Filled.MenuBook">
-                            Start Reading Chapter @_comic.Chapters.First().ChapterNumber
+                                   StartIcon="@Icons.Material.Filled.PlayArrow">
+                            Continue Reading Chapter @_savedProgress.ChapterNumber
                         </MudButton>
-                    </div>
-                }
-            </MudItem>
-        </MudGrid>
-    </MudPaper>
+                    }
+                    <MudButton Href="@($"/read/{_comic.Slug}/{_comic.Chapters.First().ChapterNumber}")"
+                               Variant="@(_savedProgress is not null ? Variant.Outlined : Variant.Filled)"
+                               Color="Color.Primary"
+                               Size="Size.Large"
+                               StartIcon="@Icons.Material.Filled.MenuBook">
+                        Start from Chapter @_comic.Chapters.First().ChapterNumber
+                    </MudButton>
+                </div>
+            }
+        </MudItem>
+    </MudGrid>
 
     <MudText Typo="Typo.h5" Class="fw-bold mb-3">
         Chapters (@_comic.Chapters.Count)
@@ -79,16 +81,16 @@ else
 
     @if (_comic.Chapters.Count == 0)
     {
-        <MudAlert Severity="Severity.Info">No chapters published yet.</MudAlert>
+        <MudAlert Severity="Severity.Info">No chapters published yet. Check back soon!</MudAlert>
     }
     else
     {
-        <MudPaper Elevation="1" Class="rounded-lg overflow-hidden">
-            <MudList T="ChapterSummaryDto" Clickable="true">
+        <MudPaper Elevation="1" Class="rounded-lg">
+            <MudList T="ChapterSummaryDto">
                 @foreach (var chapter in _comic.Chapters)
                 {
                     <MudListItem Href="@($"/read/{_comic.Slug}/{chapter.ChapterNumber}")">
-                        <div class="d-flex align-center justify-space-between w-100 py-1">
+                        <div class="d-flex justify-space-between align-center w-100">
                             <div>
                                 <MudText Typo="Typo.subtitle1" Class="fw-bold">
                                     Chapter @chapter.ChapterNumber: @chapter.Title
@@ -97,7 +99,7 @@ else
                                     @chapter.PageCount pages · Published @chapter.PublishedAt.ToString("MMM dd, yyyy")
                                 </MudText>
                             </div>
-                            <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Color="Color.Primary" />
+                            <MudIcon Icon="@Icons.Material.Filled.ChevronRight" />
                         </div>
                     </MudListItem>
                     <MudDivider />
@@ -105,18 +107,70 @@ else
             </MudList>
         </MudPaper>
     }
+
+    @if (_seriesBooks.Count > 1)
+    {
+        <MudText Typo="Typo.h5" Class="fw-bold mt-8 mb-3">
+            More in @_comic.SeriesName
+        </MudText>
+        <MudGrid Spacing="3">
+            @foreach (var book in _seriesBooks)
+            {
+                var isCurrent = book.Id == _comic.Id;
+                <MudItem xs="12" sm="6" md="4">
+                    <MudPaper Outlined="true" Class="pa-4 rounded-lg d-flex align-center justify-space-between gap-3">
+                        <div>
+                            <MudText Typo="Typo.overline" Color="Color.Primary">
+                                Book @(book.BookNumber ?? 1) @(isCurrent ? "· Current" : "")
+                            </MudText>
+                            <MudText Typo="Typo.subtitle1" Class="fw-bold">@book.Title</MudText>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @book.ChapterCount chapter(s)
+                            </MudText>
+                        </div>
+                        @if (!isCurrent)
+                        {
+                            <MudButton Href="@($"/comic/{book.Slug}")" Variant="Variant.Outlined" Size="Size.Small">
+                                View Book
+                            </MudButton>
+                        }
+                    </MudPaper>
+                </MudItem>
+            }
+        </MudGrid>
+    }
 }
 
 @code {
     [Parameter] public string Slug { get; set; } = string.Empty;
 
     private ComicDetailDto? _comic;
+    private ReadingProgressEntry? _savedProgress;
+    private List<ComicCardDto> _seriesBooks = [];
     private bool _isLoading = true;
 
     protected override async Task OnParametersSetAsync()
     {
         _isLoading = true;
+        _seriesBooks = [];
+        _savedProgress = null;
+
         _comic = await Api.GetComicBySlugAsync(Slug);
+
+        if (_comic is not null)
+        {
+            _savedProgress = await ProgressService.GetForComicAsync(_comic.Slug);
+
+            if (!string.IsNullOrWhiteSpace(_comic.SeriesName))
+            {
+                var allComics = await Api.GetComicsAsync();
+                _seriesBooks = allComics
+                    .Where(c => string.Equals(c.SeriesName, _comic.SeriesName, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(c => c.BookNumber ?? 1)
+                    .ToList();
+            }
+        }
+
         _isLoading = false;
     }
 }

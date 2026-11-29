@@ -23,6 +23,8 @@ public class Program
         builder.Services.AddMudServices();
         builder.Services.AddAuthorizationCore();
 
+
+        builder.Services.AddScoped<ReadingProgressService>();
         builder.Services.AddScoped<JwtAuthenticationStateProvider>();
         builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
             sp.GetRequiredService<JwtAuthenticationStateProvider>());
