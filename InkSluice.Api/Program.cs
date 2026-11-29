@@ -1,7 +1,7 @@
 using InkSluice.Api.Data;
 using InkSluice.Api.Data.Entities;
 using InkSluice.Api.Features;
-
+using InkSluice.Api.Features.Auth;
 using InkSluice.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -11,7 +11,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
+using System;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace InkSluice.Api;
@@ -31,7 +34,11 @@ public class Program
         {
             options.User.RequireUniqueEmail = true;
             options.Password.RequiredLength = 8;
-        }).AddRoles<IdentityRole<int>>().AddEntityFrameworkStores<InkSluiceDbContext>();
+        })
+        .AddRoles<IdentityRole<int>>()
+        .AddEntityFrameworkStores<InkSluiceDbContext>();
+
+        builder.Services.AddScoped<JwtTokenService>();
 
         builder.Services.AddCors(options =>
         {
@@ -44,15 +51,36 @@ public class Program
             });
         });
 
-        if (builder.Environment.IsDevelopment())
+        builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+        builder.Services.AddProblemDetails();
+
+        var useDevAuth = builder.Environment.IsDevelopment()
+                         && builder.Configuration.GetValue<bool>("UseDevAuth");
+
+        if (useDevAuth)
         {
             builder.Services.AddAuthentication(DevAuthHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, DevAuthHandler>(DevAuthHandler.SchemeName, _ => { });
         }
         else
         {
+            var secretKey = builder.Configuration["Jwt:SecretKey"]
+                ?? throw new InvalidOperationException("Jwt:SecretKey is missing from configuration.");
+
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-                .AddJwtBearer();
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = builder.Configuration["Jwt:Issuer"] ?? "InkSluice.Api",
+                        ValidAudience = builder.Configuration["Jwt:Audience"] ?? "InkSluice.Client",
+                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
+                    };
+                });
         }
 
         builder.Services.AddAuthorizationBuilder()
@@ -69,6 +97,8 @@ public class Program
             app.MapScalarApiReference();
             await DbInitializer.SeedAsync(app.Services);
         }
+
+        app.UseExceptionHandler();
 
         app.UseHttpsRedirection();
         app.UseCors("ClientPolicy");

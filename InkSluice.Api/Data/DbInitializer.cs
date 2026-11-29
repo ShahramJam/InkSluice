@@ -16,6 +16,7 @@ public static class DbInitializer
 {
     public static async Task SeedAsync(IServiceProvider services)
     {
+      
         using var scope = services.CreateScope();
 
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
@@ -62,7 +63,7 @@ public static class DbInitializer
                 await roleManager.CreateAsync(new IdentityRole<int>(roleName));
             }
         }
-
+         
         const string devEmail = "creator@inksluice.local";
         var devUser = await userManager.FindByEmailAsync(devEmail);
         if (devUser is null)
@@ -75,8 +76,13 @@ public static class DbInitializer
                 EmailConfirmed = true
             };
 
-            await userManager.CreateAsync(devUser);
+            var creatorPassword = configuration["SeedCreatorPassword"] ?? "CreatorPass123!";
+            await userManager.CreateAsync(devUser, creatorPassword);
             await userManager.AddToRolesAsync(devUser, ["Creator", "Reader"]);
+        }
+        else if (!await userManager.HasPasswordAsync(devUser))
+        {
+            await userManager.AddPasswordAsync(devUser, "CreatorPass123!");
         }
 
         if (await db.Comics.AnyAsync())

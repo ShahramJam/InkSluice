@@ -9,6 +9,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Threading.Tasks;
 using InkSluice.Shared.Uploads;
+using InkSluice.Shared.Auth;
 
 namespace InkSluice.Client.Services;
 
@@ -126,5 +127,31 @@ public class ComicApiClient(HttpClient http, IConfiguration config)
         return await response.Content.ReadFromJsonAsync<ComicCardDto>()
                ?? throw new InvalidOperationException("Empty comic response.");
     }
+
+    public async Task<AuthResponse> LoginAsync(LoginRequest request)
+    {
+        var response = await http.PostAsJsonAsync("api/auth/login", request);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException("Invalid email or password.");
+        }
+
+        return await response.Content.ReadFromJsonAsync<AuthResponse>()
+               ?? throw new InvalidOperationException("Empty authentication response.");
+    }
+
+    public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
+    {
+        var response = await http.PostAsJsonAsync("api/auth/register", request);
+        if (!response.IsSuccessStatusCode)
+        {
+            var detail = await response.Content.ReadAsStringAsync();
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(detail) ? "Registration failed." : detail);
+        }
+
+        return await response.Content.ReadFromJsonAsync<AuthResponse>()
+               ?? throw new InvalidOperationException("Empty authentication response.");
+    }
+
 
 }

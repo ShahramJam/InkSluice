@@ -6,6 +6,7 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 
+@attribute [Authorize(Roles = "Creator")]
 <div class="d-flex align-center justify-space-between mb-4">
     <div>
         <MudText Typo="Typo.h4" Class="fw-bold">Creator Studio · New Comic Series</MudText>

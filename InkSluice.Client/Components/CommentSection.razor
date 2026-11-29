@@ -1,4 +1,5 @@
 ﻿@namespace InkSluice.Client.Components
+@using System.Security.Claims
 @using InkSluice.Shared.Comments
 @inject ComicApiClient Api
 @inject ISnackbar Snackbar
@@ -8,27 +9,50 @@
         Comments (@TotalCommentCount)
     </MudText>
 
-    <!-- New Top-Level Comment Form -->
-    <EditForm Model="@_newComment" OnValidSubmit="SubmitTopLevelCommentAsync">
-        <DataAnnotationsValidator />
-        <MudTextField @bind-Value="_newComment.Body"
-                      For="@(() => _newComment.Body)"
-                      Label="Write a comment..."
-                      Variant="Variant.Outlined"
-                      Lines="3"
-                      MaxLength="2000"
-                      Counter="2000"
-                      Disabled="@_isSubmitting" />
-        <div class="d-flex justify-end mt-2 mb-6">
-            <MudButton ButtonType="ButtonType.Submit"
-                       Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       Disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_newComment.Body))"
-                       StartIcon="@Icons.Material.Filled.Send">
-                Post Comment
-            </MudButton>
-        </div>
-    </EditForm>
+    <AuthorizeView>
+        <Authorized Context="auth">
+            <!-- New Top-Level Comment Form (Signed-in Readers & Creators only) -->
+            <EditForm Model="@_newComment" OnValidSubmit="SubmitTopLevelCommentAsync">
+                <DataAnnotationsValidator />
+                <MudTextField @bind-Value="_newComment.Body"
+                              For="@(() => _newComment.Body)"
+                              Label="@($"Comment as {auth.User.Identity?.Name ?? "Reader"}...")"
+                              Variant="Variant.Outlined"
+                              Lines="3"
+                              MaxLength="2000"
+                              Counter="2000"
+                              Disabled="@_isSubmitting" />
+                <div class="d-flex justify-end mt-2 mb-6">
+                    <MudButton ButtonType="ButtonType.Submit"
+                               Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_newComment.Body))"
+                               StartIcon="@Icons.Material.Filled.Send">
+                        Post Comment
+                    </MudButton>
+                </div>
+            </EditForm>
+        </Authorized>
+        <NotAuthorized>
+            <!-- Guest Call-to-Action Card -->
+            <MudPaper Outlined="true" Class="pa-4 mb-6 rounded-lg d-flex flex-wrap align-center justify-space-between gap-3">
+                <div>
+                    <MudText Typo="Typo.subtitle1" Class="fw-bold">Sign in to join the discussion</MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                        Create a free account or sign in to post comments and reply to other readers.
+                    </MudText>
+                </div>
+                <div class="d-flex gap-2">
+                    <MudButton Href="/login" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">
+                        Sign In
+                    </MudButton>
+                    <MudButton Href="/register" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small">
+                        Create Account
+                    </MudButton>
+                </div>
+            </MudPaper>
+        </NotAuthorized>
+    </AuthorizeView>
 
     @if (_isLoading)
     {
@@ -49,7 +73,7 @@
                     <div class="d-flex align-center justify-space-between mb-1">
                         <div class="d-flex align-center gap-2">
                             <MudAvatar Size="Size.Small" Color="Color.Primary">
-                                @(string.IsNullOrEmpty(comment.AuthorDisplayName) ? "?" : comment.AuthorDisplayName[0])
+                                @(string.IsNullOrEmpty(comment.AuthorDisplayName) ? "?" : comment.AuthorDisplayName[0].ToString().ToUpperInvariant())
                             </MudAvatar>
                             <MudText Typo="Typo.subtitle2" Class="fw-bold">@comment.AuthorDisplayName</MudText>
                             <MudText Typo="Typo.caption" Color="Color.Secondary">
@@ -59,19 +83,26 @@
 
                         @if (!comment.IsDeleted)
                         {
-                            <div class="d-flex align-center gap-1">
-                                <MudButton Size="Size.Small"
-                                           Variant="Variant.Text"
-                                           StartIcon="@Icons.Material.Filled.Reply"
-                                           OnClick="@(() => ToggleReplyBox(comment.Id))">
-                                    Reply
-                                </MudButton>
-                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
-                                               Size="Size.Small"
-                                               Color="Color.Error"
-                                               Title="Delete comment"
-                                               OnClick="@(() => DeleteCommentAsync(comment.Id))" />
-                            </div>
+                            <AuthorizeView>
+                                <Authorized Context="auth">
+                                    <div class="d-flex align-center gap-1">
+                                        <MudButton Size="Size.Small"
+                                                   Variant="Variant.Text"
+                                                   StartIcon="@Icons.Material.Filled.Reply"
+                                                   OnClick="@(() => ToggleReplyBox(comment.Id))">
+                                            Reply
+                                        </MudButton>
+                                        @if (CanDeleteComment(auth.User, comment.UserId))
+                                        {
+                                            <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
+                                                           Size="Size.Small"
+                                                           Color="Color.Error"
+                                                           Title="Delete comment"
+                                                           OnClick="@(() => DeleteCommentAsync(comment.Id))" />
+                                        }
+                                    </div>
+                                </Authorized>
+                            </AuthorizeView>
                         }
                     </div>
 
@@ -81,32 +112,36 @@
                         @comment.Body
                     </MudText>
 
-                    <!-- Inline Reply Input -->
-                    @if (_replyingToId == comment.Id)
-                    {
-                        <div class="mt-3 pl-4" style="border-left: 2px solid var(--mud-palette-primary);">
-                            <MudTextField @bind-Value="_replyBody"
-                                          Label="Write a reply..."
-                                          Variant="Variant.Outlined"
-                                          Lines="2"
-                                          MaxLength="2000"
-                                          Disabled="@_isSubmitting" />
-                            <div class="d-flex justify-end gap-2 mt-2">
-                                <MudButton Size="Size.Small"
-                                           Variant="Variant.Text"
-                                           OnClick="@(() => _replyingToId = null)">
-                                    Cancel
-                                </MudButton>
-                                <MudButton Size="Size.Small"
-                                           Variant="Variant.Filled"
-                                           Color="Color.Primary"
-                                           Disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_replyBody))"
-                                           OnClick="@(() => SubmitReplyAsync(comment.Id))">
-                                    Post Reply
-                                </MudButton>
-                            </div>
-                        </div>
-                    }
+                    <!-- Inline Reply Input (Signed-in users only) -->
+                    <AuthorizeView>
+                        <Authorized>
+                            @if (_replyingToId == comment.Id)
+                            {
+                                <div class="mt-3 pl-4" style="border-left: 2px solid var(--mud-palette-primary);">
+                                    <MudTextField @bind-Value="_replyBody"
+                                                  Label="Write a reply..."
+                                                  Variant="Variant.Outlined"
+                                                  Lines="2"
+                                                  MaxLength="2000"
+                                                  Disabled="@_isSubmitting" />
+                                    <div class="d-flex justify-end gap-2 mt-2">
+                                        <MudButton Size="Size.Small"
+                                                   Variant="Variant.Text"
+                                                   OnClick="@(() => _replyingToId = null)">
+                                            Cancel
+                                        </MudButton>
+                                        <MudButton Size="Size.Small"
+                                                   Variant="Variant.Filled"
+                                                   Color="Color.Primary"
+                                                   Disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_replyBody))"
+                                                   OnClick="@(() => SubmitReplyAsync(comment.Id))">
+                                            Post Reply
+                                        </MudButton>
+                                    </div>
+                                </div>
+                            }
+                        </Authorized>
+                    </AuthorizeView>
 
                     <!-- Nested Replies -->
                     @if (comment.Replies.Count > 0)
@@ -124,13 +159,21 @@
                                         </div>
                                         @if (!reply.IsDeleted)
                                         {
-                                            <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
-                                                           Size="Size.Small"
-                                                           Color="Color.Error"
-                                                           Title="Delete reply"
-                                                           OnClick="@(() => DeleteCommentAsync(reply.Id))" />
+                                            <AuthorizeView>
+                                                <Authorized Context="auth">
+                                                    @if (CanDeleteComment(auth.User, reply.UserId))
+                                                    {
+                                                        <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
+                                                                       Size="Size.Small"
+                                                                       Color="Color.Error"
+                                                                       Title="Delete reply"
+                                                                       OnClick="@(() => DeleteCommentAsync(reply.Id))" />
+                                                    }
+                                                </Authorized>
+                                            </AuthorizeView>
                                         }
                                     </div>
+
                                     <MudText Typo="Typo.body2"
                                              Class="mt-1"
                                              Style="@(reply.IsDeleted ? "font-style: italic; opacity: 0.6;" : "white-space: pre-wrap;")">
@@ -169,6 +212,23 @@
         _comments = await Api.GetChapterCommentsAsync(ChapterId);
         _isLoading = false;
     }
+
+ 
+
+    private static bool CanDeleteComment(ClaimsPrincipal user, int commentAuthorId)
+    {
+        if (user.IsInRole("Creator"))
+        {
+            return true;
+        }
+
+        var rawId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                    ?? user.FindFirst("sub")?.Value;
+        return int.TryParse(rawId, out var currentUserId) && currentUserId == commentAuthorId;
+    }
+
+
+
 
     private async Task SubmitTopLevelCommentAsync()
     {
@@ -236,6 +296,7 @@
             _isSubmitting = false;
         }
     }
+
     private async Task DeleteCommentAsync(Guid commentId)
     {
         try
@@ -250,4 +311,3 @@
         }
     }
 }
- 

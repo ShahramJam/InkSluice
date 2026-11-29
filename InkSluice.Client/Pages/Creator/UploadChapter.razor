@@ -6,6 +6,8 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 
+@attribute [Authorize(Roles = "Creator")]
+
 <MudText Typo="Typo.h4" Class="fw-bold mb-2">Creator Studio · Upload Chapter</MudText>
 <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-6">
     Pages are automatically compressed to WebP in your browser and uploaded directly to Azure Blob Storage.

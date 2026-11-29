@@ -1,0 +1,82 @@
+﻿@page "/register"
+@namespace InkSluice.Client.Pages.Auth
+@inject ComicApiClient Api
+@inject JwtAuthenticationStateProvider AuthState
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<MudContainer MaxWidth="MaxWidth.ExtraSmall" Class="mt-8">
+    <MudPaper Elevation="3" Class="pa-6 rounded-lg">
+        <MudText Typo="Typo.h5" Class="fw-bold mb-1">Create an Account</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-5">
+            Join InkSluice to comment on chapters and follow series.
+        </MudText>
+
+        <EditForm Model="@_request" OnValidSubmit="HandleRegisterAsync">
+            <DataAnnotationsValidator />
+
+            <MudTextField @bind-Value="_request.DisplayName"
+                          For="@(() => _request.DisplayName)"
+                          Label="Display Name"
+                          Variant="Variant.Outlined"
+                          Class="mb-3"
+                          Disabled="@_isSubmitting" />
+
+            <MudTextField @bind-Value="_request.Email"
+                          For="@(() => _request.Email)"
+                          Label="Email"
+                          InputType="InputType.Email"
+                          Variant="Variant.Outlined"
+                          Class="mb-3"
+                          Disabled="@_isSubmitting" />
+
+            <MudTextField @bind-Value="_request.Password"
+                          For="@(() => _request.Password)"
+                          Label="Password (min 8 characters)"
+                          InputType="InputType.Password"
+                          Variant="Variant.Outlined"
+                          Class="mb-4"
+                          Disabled="@_isSubmitting" />
+
+            <MudButton ButtonType="ButtonType.Submit"
+                       Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       FullWidth="true"
+                       Size="Size.Large"
+                       Disabled="@_isSubmitting">
+                @(_isSubmitting ? "Creating Account..." : "Create Account")
+            </MudButton>
+        </EditForm>
+
+        <MudDivider Class="my-5" />
+
+        <MudText Typo="Typo.body2" Align="Align.Center">
+            Already have an account? <MudLink Href="/login">Sign in</MudLink>
+        </MudText>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private readonly RegisterRequest _request = new();
+    private bool _isSubmitting;
+
+    private async Task HandleRegisterAsync()
+    {
+        _isSubmitting = true;
+        try
+        {
+            var result = await Api.RegisterAsync(_request);
+            await AuthState.MarkUserAsAuthenticatedAsync(result.AccessToken);
+            Snackbar.Add($"Account created! Welcome, {result.DisplayName}.", Severity.Success);
+            Nav.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

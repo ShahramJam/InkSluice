@@ -1,4 +1,6 @@
 ﻿@inherits LayoutComponentBase
+@inject JwtAuthenticationStateProvider AuthState
+@inject NavigationManager Nav
 
 <MudThemeProvider @bind-IsDarkMode="@_isDarkMode" />
 <MudPopoverProvider />
@@ -14,23 +16,36 @@
                        Color="Color.Inherit"
                        OnClick="@(() => _isDarkMode = !_isDarkMode)"
                        Title="Toggle Theme" />
-        <MudMenu Label="Creator Studio"
-                 Variant="Variant.Outlined"
-                 Color="Color.Inherit"
-                 Size="Size.Small"
-                 EndIcon="@Icons.Material.Filled.KeyboardArrowDown"
-                 Class="mx-2">
-            <MudMenuItem Href="/admin/comics/new" Icon="@Icons.Material.Filled.AddCircle">
-                New Comic Series
-            </MudMenuItem>
-            <MudMenuItem Href="/admin/upload" Icon="@Icons.Material.Filled.CloudUpload">
-                Upload Chapter
-            </MudMenuItem>
-        </MudMenu>
-       
-        <MudButton Href="/login" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">
-            Sign In
-        </MudButton>
+
+        <AuthorizeView Roles="Creator">
+            <MudMenu Label="Creator Studio"
+                     Variant="Variant.Outlined"
+                     Color="Color.Inherit"
+                     Size="Size.Small"
+                     EndIcon="@Icons.Material.Filled.KeyboardArrowDown"
+                     Class="mx-2">
+                <MudMenuItem Href="/admin/comics/new" Icon="@Icons.Material.Filled.AddCircle">
+                    New Comic Series
+                </MudMenuItem>
+                <MudMenuItem Href="/admin/upload" Icon="@Icons.Material.Filled.CloudUpload">
+                    Upload Chapter
+                </MudMenuItem>
+            </MudMenu>
+        </AuthorizeView>
+
+        <AuthorizeView>
+            <Authorized>
+                <MudText Typo="Typo.body2" Class="mx-2">@context.User.Identity?.Name</MudText>
+                <MudButton OnClick="LogoutAsync" Variant="Variant.Text" Color="Color.Inherit" Size="Size.Small">
+                    Sign Out
+                </MudButton>
+            </Authorized>
+            <NotAuthorized>
+                <MudButton Href="/login" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">
+                    Sign In
+                </MudButton>
+            </NotAuthorized>
+        </AuthorizeView>
     </MudAppBar>
 
     <MudMainContent Class="pt-16 pb-12">
@@ -42,4 +57,10 @@
 
 @code {
     private bool _isDarkMode = true;
+
+    private async Task LogoutAsync()
+    {
+        await AuthState.MarkUserAsLoggedOutAsync();
+        Nav.NavigateTo("/");
+    }
 }

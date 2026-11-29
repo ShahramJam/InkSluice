@@ -23,7 +23,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Pages\Auth\" />
     <Folder Include="Pages\Legal\" />
   </ItemGroup>
 
