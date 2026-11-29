@@ -1,5 +1,8 @@
 ﻿@page "/"
+@namespace InkSluice.Client.Pages.Reader
+
 @inject ComicApiClient Api
+
 
 @if (_allComics is null)
 {
@@ -12,9 +15,14 @@ else
         <MudAlert Severity="Severity.Warning" Class="mb-4">@_loadError</MudAlert>
     }
 
+     
+
     @if (FeaturedComic is not null)
     {
-        <MudPaper Elevation="3" Class="pa-6 pa-md-8 mb-8 rounded-lg" Style="background: linear-gradient(135deg, #1b1d29 0%, #12131a 100%); color: #fff;">
+        var bannerUrl = Api.GetImageUrl(FeaturedComic.BannerRelativePath);
+        var heroStyle = $"background: linear-gradient(90deg, rgba(18,19,26,0.92) 35%, rgba(18,19,26,0.45) 100%), url('{bannerUrl}'), linear-gradient(135deg, #1b1d29 0%, #12131a 100%); background-size: cover; background-position: center; color: #fff;";
+
+        <MudPaper Elevation="3" Class="pa-6 pa-md-8 mb-8 rounded-lg" Style="@heroStyle">
             <MudText Typo="Typo.overline" Color="Color.Primary">Featured Story</MudText>
             <MudText Typo="Typo.h3" Class="fw-bold mt-1">@FeaturedComic.Title</MudText>
             <MudText Typo="Typo.subtitle1" Class="mb-3" Style="opacity:0.85;">@FeaturedComic.Subtitle</MudText>

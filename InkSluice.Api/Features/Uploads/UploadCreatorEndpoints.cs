@@ -27,8 +27,8 @@ public sealed class UploadCreatorEndpoints : IEndpoint
     }
 
     private static Results<Ok<ComicArtworkSasResponse>, BadRequest<string>, ProblemHttpResult> GenerateComicArtworkSasUrls(
-        ComicArtworkSasRequest request,
-        IConfiguration config)
+    ComicArtworkSasRequest request,
+    IConfiguration config)
     {
         var safeSlug = SanitizeSlug(request.ComicSlug);
         if (string.IsNullOrWhiteSpace(safeSlug))
@@ -47,16 +47,18 @@ public sealed class UploadCreatorEndpoints : IEndpoint
         var blobServiceClient = new BlobServiceClient(connectionString);
         var containerClient = blobServiceClient.GetBlobContainerClient(containerName);
         var expiresOn = DateTimeOffset.UtcNow.AddMinutes(5);
+        var versionStamp = Guid.NewGuid().ToString("N")[..8];
 
-        var (bannerRel, bannerSas) = CreateSingleSas(containerClient, containerName, $"banners/{safeSlug}/banner.webp", expiresOn);
-        var (coverRel, coverSas) = CreateSingleSas(containerClient, containerName, $"covers/{safeSlug}/cover.webp", expiresOn);
-        var (thumbRel, thumbSas) = CreateSingleSas(containerClient, containerName, $"thumbnails/{safeSlug}/thumb.webp", expiresOn);
+        var (bannerRel, bannerSas) = CreateSingleSas(containerClient, containerName, $"banners/{safeSlug}/banner-{versionStamp}.webp", expiresOn);
+        var (coverRel, coverSas) = CreateSingleSas(containerClient, containerName, $"covers/{safeSlug}/cover-{versionStamp}.webp", expiresOn);
+        var (thumbRel, thumbSas) = CreateSingleSas(containerClient, containerName, $"thumbnails/{safeSlug}/thumb-{versionStamp}.webp", expiresOn);
 
         return TypedResults.Ok(new ComicArtworkSasResponse(
             bannerRel, bannerSas,
             coverRel, coverSas,
             thumbRel, thumbSas));
     }
+
 
     private static (string RelativePath, string SasUrl) CreateSingleSas(
         BlobContainerClient containerClient,
@@ -101,11 +103,12 @@ public sealed class UploadCreatorEndpoints : IEndpoint
         var safeSlug = SanitizeSlug(request.ComicSlug);
         var expiresOn = DateTimeOffset.UtcNow.AddMinutes(5);
         var targets = new List<SasFileTarget>(request.FileNames.Count);
-
+        var versionStamp = Guid.NewGuid().ToString("N")[..8];
+         
         for (var i = 0; i < request.FileNames.Count; i++)
         {
             var pageNumber = i + 1;
-            var blobName = $"comics/{safeSlug}/ch-{request.ChapterNumber:D2}/{pageNumber:D2}.webp";
+            var blobName = $"comics/{safeSlug}/ch-{request.ChapterNumber:D2}/{pageNumber:D2}-{versionStamp}.webp";
             var (relativePath, sasUrl) = CreateSingleSas(containerClient, containerName, blobName, expiresOn);
 
             targets.Add(new SasFileTarget(
@@ -113,7 +116,7 @@ public sealed class UploadCreatorEndpoints : IEndpoint
                 pageNumber,
                 relativePath,
                 sasUrl));
-        }
+        } 
 
         return TypedResults.Ok(new SasUploadResponse(targets));
     }

@@ -123,7 +123,7 @@ public sealed class ComicReaderEndpoints : IEndpoint
         {
             return TypedResults.NotFound();
         }
-       
+
         var currentChapter = comic.Chapters[currentIndex];
         var prevChapterNumber = currentIndex > 0 ? comic.Chapters[currentIndex - 1].ChapterNumber : (int?)null;
         var nextChapterNumber = currentIndex < comic.Chapters.Count - 1 ? comic.Chapters[currentIndex + 1].ChapterNumber : (int?)null;

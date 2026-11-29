@@ -19,9 +19,9 @@ else
     <!-- Reader Control Bar -->
     <MudPaper Elevation="2" Class="pa-3 mb-4 rounded-lg d-flex flex-wrap align-center justify-space-between gap-2">
         <div class="d-flex align-center gap-2">
-            <MudIconButton Href="@($"/comic/{_chapter.ComicSlug}")"
+            <MudIconButton Href="@BackUrl"
                            Icon="@Icons.Material.Filled.ArrowBack"
-                           Title="Back to Chapters" />
+                           Title="@BackLabel" />
             <div>
                 <MudText Typo="Typo.subtitle2" Color="Color.Primary">@_chapter.ComicTitle</MudText>
                 <MudText Typo="Typo.body2" Class="fw-bold">
@@ -136,8 +136,9 @@ else
             Previous Chapter
         </MudButton>
 
-        <MudButton Href="@($"/comic/{_chapter.ComicSlug}")" Variant="Variant.Text">
-            All Chapters
+        
+        <MudButton Href="@BackUrl" Variant="Variant.Text">
+            @BackLabel
         </MudButton>
 
         <MudButton Disabled="@(_chapter.NextChapterNumber is null)"
@@ -154,12 +155,18 @@ else
 @code {
     [Parameter] public string Slug { get; set; } = string.Empty;
     [Parameter] public int ChapterNumber { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
 
     private ChapterReadDto? _chapter;
     private bool _isLoading = true;
     private bool _isPageMode;
     private int _currentPageIndex;
     private ElementReference _readerContainer;
+    private bool IsFromManage => string.Equals(From, "manage", StringComparison.OrdinalIgnoreCase);
+    private string BackUrl => IsFromManage ? "/admin/manage" : $"/comic/{Slug}";
+    private string BackLabel => IsFromManage ? "Back to Manage Catalog" : "All Chapters";
+
+
 
     protected override async Task OnParametersSetAsync()
     {

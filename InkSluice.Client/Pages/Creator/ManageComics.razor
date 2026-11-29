@@ -1,0 +1,368 @@
+﻿@page "/admin/manage"
+@attribute [Authorize(Roles = "Creator")]
+@namespace InkSluice.Client.Pages.Creator
+@using InkSluice.Shared.Uploads
+@inject ComicApiClient Api
+@inject IJSRuntime JS
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<div class="d-flex flex-wrap align-center justify-space-between gap-3 mb-6">
+    <div>
+        <MudText Typo="Typo.h4" Class="fw-bold">Creator Studio · Manage Catalog</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Edit book details, replace cover/banner artwork, or remove chapters and series.
+        </MudText>
+    </div>
+    <div class="d-flex gap-2">
+        <MudButton Href="/admin/comics/new" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AddCircle">
+            New Comic
+        </MudButton>
+        <MudButton Href="/admin/upload" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CloudUpload">
+            Upload Chapter
+        </MudButton>
+    </div>
+</div>
+
+@if (_isLoading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+}
+else if (_comics.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">No comics found. Create your first comic series to get started!</MudAlert>
+}
+else
+{
+    <div class="d-flex flex-column gap-4">
+        @foreach (var comic in _comics)
+        {
+            var isEditing = _editingComicId == comic.Id;
+
+            <MudPaper Elevation="2" Class="pa-5 rounded-lg">
+                <div class="d-flex flex-wrap align-center justify-space-between gap-3">
+                    <div class="d-flex align-center gap-3">
+
+                        <MudAvatar Rounded="true" Size="Size.Large" Color="Color.Primary" Variant="Variant.Outlined">
+                            @if (!_brokenThumbnails.Contains(comic.Id))
+                            {
+                                <img src="@Api.GetImageUrl(comic.ThumbnailRelativePath, comic.Title)"
+                                     alt="@comic.Title"
+                                     style="width: 100%; height: 100%; object-fit: cover;"
+                                     @onerror="@(() => _brokenThumbnails.Add(comic.Id))" />
+                            }
+                            else
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.MenuBook" />
+                            }
+                        </MudAvatar> 
+                        <div>
+                            <div class="d-flex align-center gap-2">
+                                <MudText Typo="Typo.h6" Class="fw-bold">@comic.Title</MudText>
+                                @if (comic.IsFeatured)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Primary">Featured</MudChip>
+                                }
+                                @if (!comic.IsPublished)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">Hidden Draft</MudChip>
+                                }
+                            </div>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                /comic/@comic.Slug · @comic.Chapters.Count chapter(s) · @string.Join(", ", comic.Genres)
+                            </MudText>
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-center gap-2">
+                        <MudButton Variant="Variant.Outlined"
+                                   Size="Size.Small"
+                                   StartIcon="@(isEditing ? Icons.Material.Filled.Close : Icons.Material.Filled.Edit)"
+                                   OnClick="@(() => ToggleEdit(comic))">
+                            @(isEditing ? "Cancel Edit" : "Edit Details")
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Error"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.DeleteForever"
+                                   OnClick="@(() => ConfirmDeleteComicAsync(comic))">
+                            Delete Book
+                        </MudButton>
+                    </div>
+                </div>
+
+                @if (isEditing && _editModel is not null)
+                {
+                    <MudDivider Class="my-4" />
+                    <MudGrid Spacing="3">
+                        <MudItem xs="12" md="6">
+                            <MudTextField @bind-Value="_editModel.Title" Label="Title" Variant="Variant.Outlined" MaxLength="120" Disabled="@_isSaving" />
+                        </MudItem>
+                        <MudItem xs="12" md="6">
+                            <MudTextField @bind-Value="_editModel.Subtitle" Label="Subtitle" Variant="Variant.Outlined" MaxLength="200" Disabled="@_isSaving" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudTextField @bind-Value="_editModel.SeriesName" Label="Series Name (Optional)" Variant="Variant.Outlined" MaxLength="100" Disabled="@_isSaving" />
+                        </MudItem>
+                        <MudItem xs="12" sm="6" md="2">
+                            <MudNumericField T="int?" @bind-Value="_editModel.BookNumber" Label="Book #" Min="1" Max="1000" Variant="Variant.Outlined" Disabled="@_isSaving" />
+                        </MudItem>
+                        <MudItem xs="6" md="3" Class="d-flex align-center">
+                            <MudSwitch @bind-Value="_editModel.IsFeatured" Color="Color.Primary" Label="Featured Banner" Disabled="@_isSaving" />
+                        </MudItem>
+                        <MudItem xs="6" md="3" Class="d-flex align-center">
+                            <MudSwitch @bind-Value="_editModel.IsPublished" Color="Color.Success" Label="Published" Disabled="@_isSaving" />
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudTextField @bind-Value="_editModel.Synopsis" Label="Synopsis" Lines="3" Variant="Variant.Outlined" MaxLength="1500" Disabled="@_isSaving" />
+                        </MudItem>
+                        <MudItem xs="12">
+                            <div class="d-flex flex-wrap gap-1">
+                                @foreach (var genre in _availableGenres)
+                                {
+                                    var selected = _editModel.Genres.Contains(genre);
+                                    <MudChip T="string"
+                                             Color="@(selected ? Color.Primary : Color.Default)"
+                                             Variant="@(selected ? Variant.Filled : Variant.Outlined)"
+                                             OnClick="@(() => ToggleEditGenre(genre))">
+                                        @genre
+                                    </MudChip>
+                                }
+                            </div>
+                        </MudItem>
+
+                        <!-- Optional Artwork Replacement -->
+                        <MudItem xs="12">
+                            <MudText Typo="Typo.subtitle2" Class="fw-bold mt-2">
+                                Replace Artwork (Optional — leave blank to keep current images)
+                            </MudText>
+                        </MudItem>
+                        <MudItem xs="12" md="4">
+                            <MudPaper Outlined="true" Class="pa-3 rounded-lg">
+                                <MudText Typo="Typo.caption" Class="fw-bold d-block mb-2">Hero Banner (16:9)</MudText>
+                                <input @ref="_editBannerInputRef" type="file" accept="image/png,image/jpeg,image/webp"
+                                       disabled="@_isSaving"
+                                       @onchange="@(() => _replaceBanner = true)" />
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" md="4">
+                            <MudPaper Outlined="true" Class="pa-3 rounded-lg">
+                                <MudText Typo="Typo.caption" Class="fw-bold d-block mb-2">Full Cover (3:4)</MudText>
+                                <input @ref="_editCoverInputRef" type="file" accept="image/png,image/jpeg,image/webp"
+                                       disabled="@_isSaving"
+                                       @onchange="@(() => _replaceCover = true)" />
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" md="4">
+                            <MudPaper Outlined="true" Class="pa-3 rounded-lg">
+                                <MudText Typo="Typo.caption" Class="fw-bold d-block mb-2">Library Thumbnail (3:4)</MudText>
+                                <input @ref="_editThumbInputRef" type="file" accept="image/png,image/jpeg,image/webp"
+                                       disabled="@_isSaving"
+                                       @onchange="@(() => _replaceThumb = true)" />
+                            </MudPaper>
+                        </MudItem>
+
+                        <MudItem xs="12" Class="d-flex justify-end">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Disabled="@_isSaving"
+                                       StartIcon="@Icons.Material.Filled.Save"
+                                       OnClick="@(() => SaveComicAsync(comic))">
+                                @(_isSaving ? "Saving & Uploading..." : "Save Changes")
+                            </MudButton>
+                        </MudItem>
+                    </MudGrid>
+                }
+
+                @if (comic.Chapters.Count > 0)
+                {
+                    <MudDivider Class="my-4" />
+                    <MudText Typo="Typo.subtitle2" Class="fw-bold mb-2">Chapters</MudText>
+                    <MudList T="ChapterSummaryDto" Dense="true">
+                        @foreach (var ch in comic.Chapters)
+                        {
+                            <MudListItem>
+                                <div class="d-flex align-center justify-space-between w-100">
+                                    <MudText Typo="Typo.body2">
+                                        <strong>Ch. @ch.ChapterNumber:</strong> @ch.Title (@ch.PageCount pages)
+                                    </MudText>
+                                    <div class="d-flex align-center gap-1">
+                                        <MudIconButton Href="@($"/read/{comic.Slug}/{ch.ChapterNumber}?from=manage")"
+                                                       Icon="@Icons.Material.Filled.Visibility"
+                                                       Size="Size.Small"
+                                                       Title="Preview Chapter" />
+                                        <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
+                                                       Size="Size.Small"
+                                                       Color="Color.Error"
+                                                       Title="Delete Chapter"
+                                                       OnClick="@(() => ConfirmDeleteChapterAsync(comic, ch))" />
+                                    </div>
+                                </div>
+                            </MudListItem>
+                        }
+                    </MudList>
+                }
+            </MudPaper>
+        }
+    </div>
+}
+
+@code {
+    private List<CreatorComicManageDto> _comics = [];
+    private readonly string[] _availableGenres = ["Fantasy", "Sci-Fi", "Mystery", "Adventure", "Action", "Drama"];
+    private readonly HashSet<Guid> _brokenThumbnails = [];
+
+    private bool _isLoading = true;
+    private bool _isSaving;
+    private Guid? _editingComicId;
+    private UpdateComicRequest? _editModel;
+
+    private ElementReference _editBannerInputRef;
+    private ElementReference _editCoverInputRef;
+    private ElementReference _editThumbInputRef;
+    private bool _replaceBanner;
+    private bool _replaceCover;
+    private bool _replaceThumb;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadComicsAsync();
+    }
+
+    private async Task LoadComicsAsync()
+    {
+        _isLoading = true;
+        _comics = await Api.GetManageableComicsAsync();
+        _isLoading = false;
+    }
+
+    private void ToggleEdit(CreatorComicManageDto comic)
+    {
+        _replaceBanner = false;
+        _replaceCover = false;
+        _replaceThumb = false;
+
+        if (_editingComicId == comic.Id)
+        {
+            _editingComicId = null;
+            _editModel = null;
+            return;
+        }
+
+        _editingComicId = comic.Id;
+        _editModel = new UpdateComicRequest
+        {
+            Title = comic.Title,
+            Subtitle = comic.Subtitle,
+            Synopsis = comic.Synopsis,
+            SeriesName = comic.SeriesName,
+            BookNumber = comic.BookNumber,
+            IsFeatured = comic.IsFeatured,
+            IsPublished = comic.IsPublished,
+            Genres = comic.Genres.ToList()
+        };
+    }
+
+    private void ToggleEditGenre(string genre)
+    {
+        if (_editModel is null) return;
+        if (!_editModel.Genres.Remove(genre))
+        {
+            _editModel.Genres.Add(genre);
+        }
+    }
+
+    private async Task SaveComicAsync(CreatorComicManageDto comic)
+    {
+        if (_editModel is null) return;
+        _isSaving = true;
+        try
+        {
+            if (_replaceBanner || _replaceCover || _replaceThumb)
+            {
+                var sas = await Api.RequestComicArtworkSasAsync(new ComicArtworkSasRequest { ComicSlug = comic.Slug });
+                var uploadTasks = new List<Task>();
+
+                if (_replaceBanner)
+                {
+                    uploadTasks.Add(JS.InvokeAsync<long>("inkSluiceMedia.compressAndUploadToSas", _editBannerInputRef, 0, sas.BannerUploadSasUrl, 1600, 0.85).AsTask());
+                    _editModel.BannerRelativePath = sas.BannerRelativePath;
+                }
+
+                if (_replaceCover)
+                {
+                    uploadTasks.Add(JS.InvokeAsync<long>("inkSluiceMedia.compressAndUploadToSas", _editCoverInputRef, 0, sas.CoverUploadSasUrl, 900, 0.85).AsTask());
+                    _editModel.CoverRelativePath = sas.CoverRelativePath;
+                }
+
+                if (_replaceThumb)
+                {
+                    uploadTasks.Add(JS.InvokeAsync<long>("inkSluiceMedia.compressAndUploadToSas", _editThumbInputRef, 0, sas.ThumbnailUploadSasUrl, 400, 0.82).AsTask());
+                    _editModel.ThumbnailRelativePath = sas.ThumbnailRelativePath;
+                }
+
+                await Task.WhenAll(uploadTasks);
+            }
+
+            await Api.UpdateComicAsync(comic.Id, _editModel);
+            _editingComicId = null;
+            _editModel = null;
+            await LoadComicsAsync();
+            Snackbar.Add("Comic updated!", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task ConfirmDeleteChapterAsync(CreatorComicManageDto comic, ChapterSummaryDto chapter)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Delete Chapter",
+            $"Delete Chapter {chapter.ChapterNumber} ('{chapter.Title}') from '{comic.Title}'? This permanently removes all {chapter.PageCount} page images.",
+            yesText: "Delete Chapter",
+            cancelText: "Cancel");
+
+        if (confirmed == true)
+        {
+            try
+            {
+                await Api.DeleteChapterAsync(comic.Id, chapter.Id);
+                await LoadComicsAsync();
+                Snackbar.Add($"Chapter {chapter.ChapterNumber} deleted.", Severity.Info);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Delete failed: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    private async Task ConfirmDeleteComicAsync(CreatorComicManageDto comic)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Delete Comic Series",
+            $"Permanently delete '{comic.Title}' and all {comic.Chapters.Count} chapter(s)? This cannot be undone.",
+            yesText: "Delete Forever",
+            cancelText: "Cancel");
+
+        if (confirmed == true)
+        {
+            try
+            {
+                await Api.DeleteComicAsync(comic.Id);
+                await LoadComicsAsync();
+                Snackbar.Add($"'{comic.Title}' deleted.", Severity.Info);
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Delete failed: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}

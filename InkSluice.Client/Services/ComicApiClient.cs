@@ -1,5 +1,7 @@
-﻿using InkSluice.Shared.Comics;
+﻿using InkSluice.Shared.Auth;
+using InkSluice.Shared.Comics;
 using InkSluice.Shared.Comments;
+using InkSluice.Shared.Uploads;
 using Microsoft.Extensions.Configuration;
 using System;
 using System.Collections.Generic;
@@ -8,8 +10,6 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text;
 using System.Threading.Tasks;
-using InkSluice.Shared.Uploads;
-using InkSluice.Shared.Auth;
 
 namespace InkSluice.Client.Services;
 
@@ -152,6 +152,31 @@ public class ComicApiClient(HttpClient http, IConfiguration config)
         return await response.Content.ReadFromJsonAsync<AuthResponse>()
                ?? throw new InvalidOperationException("Empty authentication response.");
     }
+    public async Task<List<CreatorComicManageDto>> GetManageableComicsAsync() =>
+    await http.GetFromJsonAsync<List<CreatorComicManageDto>>("api/creator/comics") ?? [];
+
+    public async Task UpdateComicAsync(Guid comicId, UpdateComicRequest request)
+    {
+        var response = await http.PutAsJsonAsync($"api/creator/comics/{comicId}", request);
+        if (!response.IsSuccessStatusCode)
+        {
+            var detail = await response.Content.ReadAsStringAsync();
+            throw new InvalidOperationException($"Update failed ({response.StatusCode}): {detail}");
+        }
+    }
+
+    public async Task DeleteComicAsync(Guid comicId)
+    {
+        var response = await http.DeleteAsync($"api/creator/comics/{comicId}");
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task DeleteChapterAsync(Guid comicId, Guid chapterId)
+    {
+        var response = await http.DeleteAsync($"api/creator/comics/{comicId}/chapters/{chapterId}");
+        response.EnsureSuccessStatusCode();
+    }
+
 
 
 }

@@ -16,12 +16,12 @@ public static class DbInitializer
 {
     public static async Task SeedAsync(IServiceProvider services)
     {
-      
+
         using var scope = services.CreateScope();
 
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
 
-         
+
         var storageConn = configuration["AzureStorage:ConnectionString"];
         var containerName = configuration["AzureStorage:ContainerName"] ?? "media";
 
@@ -47,7 +47,7 @@ public static class DbInitializer
             var containerClient = blobServiceClient.GetBlobContainerClient(containerName);
             await containerClient.CreateIfNotExistsAsync(PublicAccessType.Blob);
         }
-          
+
 
         var db = scope.ServiceProvider.GetRequiredService<InkSluiceDbContext>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<int>>>();
@@ -63,7 +63,7 @@ public static class DbInitializer
                 await roleManager.CreateAsync(new IdentityRole<int>(roleName));
             }
         }
-         
+
         const string devEmail = "creator@inksluice.local";
         var devUser = await userManager.FindByEmailAsync(devEmail);
         if (devUser is null)
